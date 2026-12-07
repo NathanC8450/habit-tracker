@@ -1,6 +1,19 @@
-# Habit app: workout module (v0.1)
+# Habit app (v0.3)
 
-Android-first, offline-first. Kotlin · Jetpack Compose · Room · WorkManager. Workout tracking is the first feature; word games, check-ins and the spending tracker plug in later.
+Android-first, offline-first. Kotlin · Jetpack Compose · Room · WorkManager. A gamified habit app: habits, a strength workout plan, daily quests, a daily word game, check-ins and a reward shop. The spending tracker plugs in later.
+
+**Install:** every push to `main` builds an APK on GitHub Actions and publishes it under [Releases](../../releases).
+
+## The game layer (v0.3)
+- **Setup questionnaire:** name, optional body stats (stored on the phone only), goal, push-up count, experience and joints to look after. It sets your starting level on each exercise (flagged joints stay on supported versions), pre-picks habits for your goal, and sets the reminder time. You can redo it from the Me tab.
+- **Habits with mental-load tiers:** Light (10 XP, 4 coins), Medium (25 XP, 10 coins), Heavy (50 XP, 20 coins). You pick the tier for each habit.
+- **No punishment:** a ×2 comeback bonus after 3+ days off, and a streak bonus of +5% a day, capped at ×1.5. There's no health bar to lose.
+- **Daily quests:** 3 a day, always including the workout, with the other 2 rotating. Finish all 3 to open a chest worth 60 XP and 30 coins.
+- **Daily word:** a 5-letter word in 6 tries, the same for everyone on a given day. Solving it pays up to 60 XP; just playing still pays a little.
+- **Evening check-in:** a mood rating plus "what did you do today", worth 20 XP.
+- **Coins and reward shop:** define real-life treats with coin prices and redeem them. Workouts, walks, habits and games all pay coins.
+- **Achievements and level-ups:** 22 badges and a confetti celebration for each level-up.
+- **Tabs:** Today · Play · Shop · Me.
 
 See **[PLAN.md](PLAN.md)** for the training plan this app encodes.
 
