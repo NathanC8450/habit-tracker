@@ -33,6 +33,8 @@ data class WidgetSnapshot(val tonight: Tonight, val dayStreak: Int, val weekStre
 /** Application logic: everything the screens and the reminder worker need, on top of the repository. */
 class WorkoutService(
     private val repo: WorkoutRepository,
+    /** Starting levels from the setup questionnaire; the replay starts from these instead of level 1. */
+    private val baselineLevels: suspend () -> Map<String, Int> = { emptyMap() },
     private val today: () -> LocalDate = { LocalDate.now() },
 ) {
 
@@ -134,7 +136,7 @@ class WorkoutService(
         val entries = repo.sessionDetails().map { d ->
             ReplayEntry(d.session.date, d.session.createdAt, d.session.kind, d.exercises.map { it.toResult() })
         }
-        val levels = LevelReplay.replay(entries)
+        val levels = LevelReplay.replay(entries, baselineLevels())
         repo.replaceLevels(levels)
         return levels
     }

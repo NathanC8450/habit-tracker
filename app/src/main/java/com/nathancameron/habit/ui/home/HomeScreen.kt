@@ -133,14 +133,14 @@ private fun LevelHeader(s: HomeUiState) {
 }
 
 @Composable
-private fun StatPill(text: String, color: androidx.compose.ui.graphics.Color) {
+internal fun StatPill(text: String, color: androidx.compose.ui.graphics.Color) {
     Card(colors = CardDefaults.cardColors(containerColor = color)) {
         Text(text, Modifier.padding(horizontal = 10.dp, vertical = 4.dp), fontWeight = FontWeight.Bold)
     }
 }
 
 @Composable
-private fun TonightCard(s: HomeUiState, onStart: (String) -> Unit) {
+internal fun TonightCard(s: HomeUiState, onStart: (String) -> Unit) {
     val t = s.tonight
     val container = when (t.plan.kind) {
         TodayKind.MAIN -> MaterialTheme.colorScheme.primary
@@ -178,7 +178,7 @@ private fun TonightCard(s: HomeUiState, onStart: (String) -> Unit) {
 }
 
 @Composable
-private fun WalkCard(walked: Boolean, onToggle: (Boolean) -> Unit) {
+internal fun WalkCard(walked: Boolean, onToggle: (Boolean) -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -191,7 +191,7 @@ private fun WalkCard(walked: Boolean, onToggle: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun WeekPlanner(s: HomeUiState, onToggle: (DayOfWeek) -> Unit) {
+internal fun WeekPlanner(s: HomeUiState, onToggle: (DayOfWeek) -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text(

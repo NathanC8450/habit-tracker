@@ -14,15 +14,16 @@ data class ReplayEntry(
  * Recomputes every exercise's working level from scratch by replaying the log in date order.
  *
  * Levels are derived data, so after an edit, a delete or a backfilled session there's
- * no fragile "undo" step: start everyone at level 1 and walk the history again.
+ * no fragile "undo" step: start everyone at their baseline (level 1, or the starting level the
+ * setup questionnaire picked) and walk the history again.
  *
  * - Main sessions: LevelUp / LevelDown advice sets the level; Hold leaves it alone.
  * - Keepers: only joint pain counts, and it can only step down.
  */
 object LevelReplay {
 
-    fun replay(entries: List<ReplayEntry>): Map<String, Int> {
-        val levels = mutableMapOf<String, Int>()
+    fun replay(entries: List<ReplayEntry>, baseline: Map<String, Int> = emptyMap()): Map<String, Int> {
+        val levels = baseline.toMutableMap()
         entries.sortedWith(compareBy<ReplayEntry>({ it.date }, { it.createdAt })).forEach { entry ->
             entry.results.forEach { result ->
                 val exercise = Program.exercises[result.exerciseId] ?: return@forEach

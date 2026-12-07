@@ -7,20 +7,53 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.nathancameron.habit.domain.game.Profile
+import com.nathancameron.habit.ui.game.CelebrationHost
+import com.nathancameron.habit.ui.game.GameViewModel
+import com.nathancameron.habit.ui.game.MeScreen
+import com.nathancameron.habit.ui.game.PlayScreen
+import com.nathancameron.habit.ui.game.ShopScreen
+import com.nathancameron.habit.ui.game.TodayScreen
 import com.nathancameron.habit.ui.history.HistoryScreen
-import com.nathancameron.habit.ui.home.HomeScreen
+import com.nathancameron.habit.ui.onboarding.OnboardingScreen
 import com.nathancameron.habit.ui.session.SessionScreen
 import com.nathancameron.habit.ui.settings.SettingsScreen
 import com.nathancameron.habit.ui.theme.HabitTheme
 
-private const val HOME = "home"
+private enum class Tab(val emoji: String, val label: String) {
+    TODAY("🏠", "Today"),
+    PLAY("🎮", "Play"),
+    SHOP("🛍️", "Shop"),
+    ME("🏆", "Me"),
+}
+
+private const val TABS = "tabs"
 private const val HISTORY = "history"
 private const val SETTINGS = "settings"
+private const val SETUP = "setup"
 private const val SESSION_PREFIX = "session:"
 
 class MainActivity : ComponentActivity() {
@@ -33,45 +66,98 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        val container = (application as HabitApp).container
+        val c = (application as HabitApp).container
 
         setContent {
             HabitTheme {
-                // A handful of screens, so a saveable route string is all the navigation this needs.
-                var route by rememberSaveable { mutableStateOf(HOME) }
+                val gameVm: GameViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer { GameViewModel(c.gameRepository, c.workoutRepository, c.gameService, c.celebrations) }
+                    },
+                )
+                var route by rememberSaveable { mutableStateOf<String?>(null) } // null = still checking setup
+                var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
                 var sessionCount by rememberSaveable { mutableIntStateOf(0) }
-                val goHome = { route = HOME }
+                var profile by remember { mutableStateOf<Profile?>(null) }
+                val snackbar = remember { SnackbarHostState() }
 
-                if (route != HOME) BackHandler(onBack = goHome)
+                LaunchedEffect(Unit) {
+                    profile = c.gameService.profile()
+                    if (route == null) route = if (c.gameService.needsOnboarding()) SETUP else TABS
+                }
+                // Coming back to the tabs (e.g. after finishing a workout) is when achievements and level-ups land.
+                LaunchedEffect(route) {
+                    if (route == TABS) c.celebrations.check()
+                }
+
+                val goTabs = { route = TABS }
+                val startSession = { templateId: String ->
+                    sessionCount++
+                    route = SESSION_PREFIX + templateId
+                }
+                val current = route
+                if (current != null && current != TABS && current != SETUP) BackHandler(onBack = goTabs)
 
                 when {
-                    route.startsWith(SESSION_PREFIX) -> SessionScreen(
-                        templateId = route.removePrefix(SESSION_PREFIX),
+                    current == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    current == SETUP -> OnboardingScreen(
+                        initial = profile,
+                        game = c.gameService,
+                        workout = c.workoutService,
+                        settings = c.settingsRepository,
+                        onDone = {
+                            route = TABS
+                            tab = Tab.TODAY
+                        },
+                    )
+                    current.startsWith(SESSION_PREFIX) -> SessionScreen(
+                        templateId = current.removePrefix(SESSION_PREFIX),
                         instanceKey = sessionCount,
-                        service = container.workoutService,
-                        onClose = goHome,
+                        service = c.workoutService,
+                        onClose = goTabs,
                     )
-                    route == HISTORY -> HistoryScreen(
-                        repo = container.workoutRepository,
-                        service = container.workoutService,
-                        onLogSession = {
-                            sessionCount++
-                            route = SESSION_PREFIX + it
+                    current == HISTORY -> HistoryScreen(
+                        repo = c.workoutRepository,
+                        service = c.workoutService,
+                        onLogSession = startSession,
+                        onBack = goTabs,
+                    )
+                    current == SETTINGS -> SettingsScreen(c.settingsRepository, onBack = goTabs)
+                    else -> Scaffold(
+                        snackbarHost = { SnackbarHost(snackbar) },
+                        bottomBar = {
+                            NavigationBar {
+                                Tab.values().forEach { t ->
+                                    NavigationBarItem(
+                                        selected = tab == t,
+                                        onClick = { tab = t },
+                                        icon = { Text(t.emoji, fontSize = 22.sp) },
+                                        label = { Text(t.label) },
+                                    )
+                                }
+                            }
                         },
-                        onBack = goHome,
-                    )
-                    route == SETTINGS -> SettingsScreen(container.settingsRepository, onBack = goHome)
-                    else -> HomeScreen(
-                        repo = container.workoutRepository,
-                        service = container.workoutService,
-                        onStart = {
-                            sessionCount++
-                            route = SESSION_PREFIX + it
-                        },
-                        onHistory = { route = HISTORY },
-                        onSettings = { route = SETTINGS },
-                    )
+                    ) { padding ->
+                        Box(Modifier.fillMaxSize().padding(padding)) {
+                            when (tab) {
+                                Tab.TODAY -> TodayScreen(gameVm, c.workoutRepository, c.workoutService, onStart = startSession, onHistory = { route = HISTORY })
+                                Tab.PLAY -> PlayScreen(gameVm)
+                                Tab.SHOP -> ShopScreen(gameVm)
+                                Tab.ME -> MeScreen(
+                                    gameVm = gameVm,
+                                    profileName = profile?.name,
+                                    onHistory = { route = HISTORY },
+                                    onSettings = { route = SETTINGS },
+                                    onRedoSetup = { route = SETUP },
+                                )
+                            }
+                        }
+                    }
                 }
+
+                // Over everything: level-ups, achievements and chests as dialogs; small wins as snackbars.
+                CelebrationHost(c.celebrations) { text -> snackbar.showSnackbar(text) }
+                LaunchedEffect(route) { if (route == TABS) profile = c.gameService.profile() }
             }
         }
     }

@@ -30,6 +30,50 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+/** v2 → v3: the game tables. Written to match exactly what Room generates for GameEntities.kt. */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `habit` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `emoji` TEXT NOT NULL, " +
+                "`tier` TEXT NOT NULL, `sortOrder` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, " +
+                "PRIMARY KEY(`id`))"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `habit_check` (`id` TEXT NOT NULL, `habitId` TEXT NOT NULL, " +
+                "`dateEpochDay` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`id`))"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_habit_check_habitId_dateEpochDay` ON `habit_check` (`habitId`, `dateEpochDay`)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `ledger` (`id` TEXT NOT NULL, `dateEpochDay` INTEGER NOT NULL, " +
+                "`source` TEXT NOT NULL, `sourceId` TEXT, `xp` INTEGER NOT NULL, `coins` INTEGER NOT NULL, `note` TEXT, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`id`))"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_ledger_sourceId` ON `ledger` (`sourceId`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `reward` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `emoji` TEXT NOT NULL, " +
+                "`cost` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`id`))"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `word_day` (`dateEpochDay` INTEGER NOT NULL, `guesses` TEXT NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`dateEpochDay`))"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `check_in` (`dateEpochDay` INTEGER NOT NULL, `mood` INTEGER NOT NULL, " +
+                "`text` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`dateEpochDay`))"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `achievement_unlock` (`achievementId` TEXT NOT NULL, `unlockedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`achievementId`))"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `kv` (`key` TEXT NOT NULL, `value` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`key`))"
+        )
+    }
+}
+
 @Database(
     entities = [
         SessionLogEntity::class,
@@ -38,19 +82,28 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         WalkLogEntity::class,
         WeekPlanEntity::class,
         SettingsEntity::class,
+        HabitEntity::class,
+        HabitCheckEntity::class,
+        LedgerEntity::class,
+        RewardEntity::class,
+        WordDayEntity::class,
+        CheckInEntity::class,
+        AchievementUnlockEntity::class,
+        KvEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun workoutDao(): WorkoutDao
     abstract fun settingsDao(): SettingsDao
+    abstract fun gameDao(): GameDao
 
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "habit.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

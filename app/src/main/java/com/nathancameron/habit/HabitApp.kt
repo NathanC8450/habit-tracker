@@ -1,12 +1,16 @@
 package com.nathancameron.habit
 
 import android.app.Application
+import com.nathancameron.habit.data.GameRepository
+import com.nathancameron.habit.data.LocalGameRepository
 import com.nathancameron.habit.data.LocalSettingsRepository
 import com.nathancameron.habit.data.LocalWorkoutRepository
 import com.nathancameron.habit.data.SettingsRepository
 import com.nathancameron.habit.data.WorkoutRepository
 import com.nathancameron.habit.data.db.AppDatabase
+import com.nathancameron.habit.domain.GameService
 import com.nathancameron.habit.domain.WorkoutService
+import com.nathancameron.habit.ui.game.Celebrations
 import com.nathancameron.habit.reminders.ReminderScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +24,11 @@ class AppContainer(app: Application) {
     val database: AppDatabase = AppDatabase.create(app)
     val workoutRepository: WorkoutRepository = LocalWorkoutRepository(database)
     val settingsRepository: SettingsRepository = LocalSettingsRepository(database)
-    val workoutService = WorkoutService(workoutRepository)
+    val gameRepository: GameRepository = LocalGameRepository(database)
+    val gameService = GameService(gameRepository, workoutRepository)
+    /** Replays workout levels from the questionnaire's starting levels rather than level 1. */
+    val workoutService = WorkoutService(workoutRepository, { gameService.startingLevels() })
+    val celebrations = Celebrations(gameService)
 }
 
 class HabitApp : Application() {
