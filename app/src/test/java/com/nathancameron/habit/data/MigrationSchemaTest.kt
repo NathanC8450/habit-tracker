@@ -1,0 +1,68 @@
+package com.nathancameron.habit.data
+
+import android.content.Context
+import androidx.room.Room
+import androidx.room.util.TableInfo
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import androidx.test.core.app.ApplicationProvider
+import com.nathancameron.habit.data.db.AppDatabase
+import com.nathancameron.habit.data.db.MIGRATION_1_2
+import com.nathancameron.habit.data.db.MIGRATION_2_3
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Room refuses to open a database whose tables don't match the entities exactly, which would crash
+ * the app for anyone upgrading. This builds the tables the hand-written migrations create and
+ * compares them, table by table, with what Room itself generates for the current entities.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = android.app.Application::class)
+class MigrationSchemaTest {
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    private fun blankDb(): SupportSQLiteDatabase =
+        FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(null)
+                .callback(object : SupportSQLiteOpenHelper.Callback(1) {
+                    override fun onCreate(db: SupportSQLiteDatabase) = Unit
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                })
+                .build()
+        ).writableDatabase
+
+    private fun roomDb(): SupportSQLiteDatabase =
+        Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build().openHelper.writableDatabase
+
+    @Test fun migration2to3CreatesExactlyWhatRoomExpects() {
+        val migrated = blankDb()
+        MIGRATION_2_3.migrate(migrated)
+        val expected = roomDb()
+        listOf("habit", "habit_check", "ledger", "reward", "word_day", "check_in", "achievement_unlock", "kv").forEach { table ->
+            assertEquals(table, TableInfo.read(expected, table), TableInfo.read(migrated, table))
+        }
+    }
+
+    @Test fun migration1to2SettingsTableMatches() {
+        val migrated = blankDb()
+        // v1 session_log, enough for the ALTER in MIGRATION_1_2 to apply.
+        migrated.execSQL(
+            "CREATE TABLE `session_log` (`id` TEXT NOT NULL, `templateId` TEXT NOT NULL, `kind` TEXT NOT NULL, " +
+                "`dateEpochDay` INTEGER NOT NULL, `xp` INTEGER NOT NULL, `multiplier` REAL NOT NULL, `note` TEXT, " +
+                "`updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`id`))"
+        )
+        migrated.execSQL("CREATE INDEX `index_session_log_dateEpochDay` ON `session_log` (`dateEpochDay`)")
+        MIGRATION_1_2.migrate(migrated)
+        val expected = roomDb()
+        listOf("settings", "session_log").forEach { table ->
+            assertEquals(table, TableInfo.read(expected, table), TableInfo.read(migrated, table))
+        }
+    }
+}
