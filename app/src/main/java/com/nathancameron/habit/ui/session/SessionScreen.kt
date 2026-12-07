@@ -1,0 +1,294 @@
+package com.nathancameron.habit.ui.session
+
+import android.app.DatePickerDialog
+import android.media.AudioManager
+import android.media.ToneGenerator
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.nathancameron.habit.domain.SessionOutcome
+import com.nathancameron.habit.domain.WorkoutService
+import com.nathancameron.habit.domain.workout.Advice
+import com.nathancameron.habit.domain.workout.Effort
+import com.nathancameron.habit.domain.workout.Measure
+import com.nathancameron.habit.domain.workout.Program
+import com.nathancameron.habit.domain.workout.SessionKind
+import com.nathancameron.habit.ui.theme.Coral
+import com.nathancameron.habit.ui.theme.Mint
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
+
+@Composable
+fun SessionScreen(templateId: String, instanceKey: Int, service: WorkoutService, onClose: () -> Unit) {
+    // A fresh key per start, so a finished session's ViewModel is never reused.
+    val vm: SessionViewModel = viewModel(
+        key = "session-$templateId-$instanceKey",
+        factory = viewModelFactory { initializer { SessionViewModel(templateId, service) } },
+    )
+    val session = vm.session
+
+    // One short beep when a rest finishes (no permission needed, unlike vibration).
+    LaunchedEffect(vm.restFinishedCount) {
+        if (vm.restFinishedCount > 0) {
+            // ToneGenerator can throw on some devices when audio resources are busy; a missed beep is fine.
+            val tone = runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80) }.getOrNull()
+            if (tone != null) {
+                tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 400)
+                delay(500)
+                tone.release()
+            }
+        }
+    }
+
+    Scaffold(
+        bottomBar = { if (vm.restRemaining > 0) RestBar(vm) },
+    ) { padding ->
+        if (session == null) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            return@Scaffold
+        }
+        val restSeconds = Program.restSecondsFor(session.template.kind)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Text(session.template.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                Text(
+                    if (session.template.kind == SessionKind.MAIN) "Slow, controlled reps. Stop about 2 reps before you'd fail."
+                    else "Easy on purpose. Showing up is the win tonight.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            item { DateCard(vm) }
+            if (session.template.kind == SessionKind.MAIN) {
+                item { WarmUpCard() }
+            }
+            items(vm.entries, key = { it.planned.exercise.id }) { ExerciseCard(it) { vm.startRest(restSeconds) } }
+            item {
+                vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Button(
+                    onClick = vm::finish,
+                    enabled = !vm.saving,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) {
+                    Text(
+                        if (vm.date == vm.today) "Finish & claim XP" else "Log for ${vm.date.format(DAY)}",
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
+            }
+        }
+    }
+
+    vm.outcome?.let { OutcomeDialog(it, onClose) }
+}
+
+private val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM")
+
+/** Today / Yesterday / Earlier… so paper notes can be backfilled up to 14 days. */
+@Composable
+private fun DateCard(vm: SessionViewModel) {
+    val context = LocalContext.current
+    val yesterday = vm.today.minusDays(1)
+    val isEarlier = vm.date != vm.today && vm.date != yesterday
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Text("Logging for", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = vm.date == vm.today, onClick = { vm.chooseDate(vm.today) }, label = { Text("Today") })
+                FilterChip(selected = vm.date == yesterday, onClick = { vm.chooseDate(yesterday) }, label = { Text("Yesterday") })
+                FilterChip(
+                    selected = isEarlier,
+                    onClick = {
+                        val zone = ZoneId.systemDefault()
+                        DatePickerDialog(
+                            context,
+                            { _, y, m, d -> vm.chooseDate(LocalDate.of(y, m + 1, d)) },
+                            vm.date.year, vm.date.monthValue - 1, vm.date.dayOfMonth,
+                        ).apply {
+                            datePicker.minDate = vm.earliestDate.atStartOfDay(zone).toInstant().toEpochMilli()
+                            datePicker.maxDate = vm.today.atTime(23, 59).atZone(zone).toInstant().toEpochMilli()
+                        }.show()
+                    },
+                    label = { Text(if (isEarlier) vm.date.format(DAY) else "Earlier…") },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RestBar(vm: SessionViewModel) {
+    val m = vm.restRemaining / 60
+    val s = vm.restRemaining % 60
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
+        modifier = Modifier.fillMaxWidth().padding(12.dp),
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Rest  $m:${s.toString().padStart(2, '0')}",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { vm.addRest(15) }) { Text("+15s", color = MaterialTheme.colorScheme.onPrimary) }
+            TextButton(onClick = vm::skipRest) { Text("Skip", color = MaterialTheme.colorScheme.onPrimary) }
+        }
+    }
+}
+
+@Composable
+private fun WarmUpCard() {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Warm-up · 5 min", fontWeight = FontWeight.Bold)
+            Program.warmUp.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
+}
+
+@Composable
+private fun ExerciseCard(entry: EntryState, onRest: () -> Unit) {
+    val p = entry.planned
+    val level = p.exercise.level(p.level)
+    val unit = if (p.exercise.measure == Measure.SECONDS) "s" else "reps"
+    val step = if (p.exercise.measure == Measure.SECONDS) 5 else 1
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(p.exercise.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Level ${p.level}/${p.exercise.maxLevel} · ${level.name}", color = MaterialTheme.colorScheme.primary)
+            Text(level.cue, style = MaterialTheme.typography.bodySmall)
+            p.exercise.jointNote?.let {
+                Text("🦵 $it", style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic)
+            }
+            Text(
+                "Range ${level.min}–${level.max} $unit × ${p.sets}" + if (p.exercise.perSide) " (log your weaker side)" else "",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Spacer(Modifier.height(8.dp))
+
+            entry.values.forEachIndexed { i, value ->
+                SetStepper(
+                    label = "Set ${i + 1}",
+                    value = value,
+                    unit = unit,
+                    onChange = { entry.values[i] = (value + it * step).coerceAtLeast(0) },
+                    trailing = { TextButton(onClick = onRest) { Text("⏱ Rest") } },
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+            EffortAndPain(
+                effort = entry.effort,
+                onEffort = { entry.effort = it },
+                jointPain = entry.jointPain,
+                onJointPain = { entry.jointPain = it },
+            )
+        }
+    }
+}
+
+/** − value + stepper; shared with the history edit dialog. */
+@Composable
+fun SetStepper(
+    label: String,
+    value: Int,
+    unit: String,
+    onChange: (delta: Int) -> Unit,
+    trailing: @Composable () -> Unit = {},
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.width(48.dp))
+        FilledTonalButton(onClick = { onChange(-1) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.width(44.dp)) { Text("−") }
+        Text("$value $unit", Modifier.width(68.dp).padding(start = 8.dp), fontWeight = FontWeight.Bold)
+        FilledTonalButton(onClick = { onChange(1) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.width(44.dp)) { Text("+") }
+        trailing()
+    }
+}
+
+/** Effort chips and the joint-pain tick; shared with the history edit dialog. */
+@Composable
+fun EffortAndPain(effort: Effort, onEffort: (Effort) -> Unit, jointPain: Boolean, onJointPain: (Boolean) -> Unit) {
+    Text("How did it feel?", style = MaterialTheme.typography.labelLarge)
+    Text("Easy = 3+ reps left · Good ≈ 2 left · Grind = 0–1 left", style = MaterialTheme.typography.bodySmall)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(Effort.EASY to "Easy", Effort.GOOD to "Good", Effort.HARD to "Grind").forEach { (e, label) ->
+            FilterChip(selected = effort == e, onClick = { onEffort(e) }, label = { Text(label) })
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked = jointPain, onCheckedChange = onJointPain)
+        Text("Joint pain (not muscle burn)", style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun OutcomeDialog(outcome: SessionOutcome, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = { Button(onClick = onClose) { Text("Nice") } },
+        title = { Text("+${outcome.xp} XP", fontWeight = FontWeight.Black) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                when {
+                    outcome.multiplier >= 2.0 -> Text("Comeback bonus ×2: welcome back!", color = Coral, fontWeight = FontWeight.Bold)
+                    outcome.multiplier > 1.0 -> Text("Streak bonus ×${"%.2f".format(outcome.multiplier)}", color = Coral)
+                }
+                outcome.outcomes.forEach { o ->
+                    val advice = o.advice ?: return@forEach
+                    val icon = when (advice) {
+                        is Advice.LevelUp -> "⬆️"
+                        is Advice.LevelDown -> "⬇️"
+                        is Advice.Hold -> "➡️"
+                    }
+                    Text(
+                        "$icon ${o.exercise.name}: ${advice.message}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (advice is Advice.LevelUp) Mint else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        },
+    )
+}

@@ -1,0 +1,40 @@
+package com.nathancameron.habit.domain.workout
+
+import java.time.LocalDate
+
+/** One logged session as the replay sees it. [createdAt] orders sessions on the same date. */
+data class ReplayEntry(
+    val date: LocalDate,
+    val createdAt: Long,
+    val kind: SessionKind,
+    val results: List<ExerciseResult>,
+)
+
+/**
+ * Recomputes every exercise's working level from scratch by replaying the log in date order.
+ *
+ * Levels are derived data, so after an edit, a delete or a backfilled session there's
+ * no fragile "undo" step: start everyone at level 1 and walk the history again.
+ *
+ * - Main sessions: LevelUp / LevelDown advice sets the level; Hold leaves it alone.
+ * - Keepers: only joint pain counts, and it can only step down.
+ */
+object LevelReplay {
+
+    fun replay(entries: List<ReplayEntry>): Map<String, Int> {
+        val levels = mutableMapOf<String, Int>()
+        entries.sortedWith(compareBy<ReplayEntry>({ it.date }, { it.createdAt })).forEach { entry ->
+            entry.results.forEach { result ->
+                val exercise = Program.exercises[result.exerciseId] ?: return@forEach
+                val counts = entry.kind == SessionKind.MAIN || result.jointPain
+                if (!counts) return@forEach
+                when (val advice = ProgressionEngine.advise(exercise, result)) {
+                    is Advice.LevelUp -> levels[exercise.id] = advice.toLevel
+                    is Advice.LevelDown -> levels[exercise.id] = advice.toLevel
+                    is Advice.Hold -> Unit
+                }
+            }
+        }
+        return levels
+    }
+}
