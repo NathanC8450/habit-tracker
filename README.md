@@ -1,4 +1,4 @@
-# Habit app (v0.3)
+# Habit app (v0.4)
 
 Android-first, offline-first. Kotlin · Jetpack Compose · Room · WorkManager. A gamified habit app: habits, a strength workout plan, daily quests, a daily word game, check-ins and a reward shop. The spending tracker plugs in later.
 
@@ -13,7 +13,14 @@ Android-first, offline-first. Kotlin · Jetpack Compose · Room · WorkManager. 
 - **Evening check-in:** a mood rating plus "what did you do today", worth 20 XP.
 - **Coins and reward shop:** define real-life treats with coin prices and redeem them. Workouts, walks, habits and games all pay coins.
 - **Achievements and level-ups:** 22 badges and a confetti celebration for each level-up.
-- **Tabs:** Today · Play · Shop · Me.
+- **Tabs:** Today · Play · Progress · Shop · Me.
+
+## v0.4
+- **Arm day bonus session** and an **exercise guide** for every exercise: type, steps, rest between sets, dos and don'ts, plus YouTube and wikiHow search links.
+- **Streak freezes:** cost 100 coins, and you can hold up to 2. They're spent automatically on a missed day and bridge the streak without adding to it.
+- **Flexible habits:** every day or N days a week, count targets (e.g. 8 glasses, paying out once on completion), and per-habit reminders.
+- **Progress tab:** 16-week activity heatmap (frozen days in ice blue), weekly XP bars, mood trend, habit completion over 28 days, and exercise levels with level-up dates and personal bests.
+- **Backup & export (Settings):** save the database to any file, restore it (checked first; older backups migrate), and export a zip of CSV files.
 
 See **[PLAN.md](PLAN.md)** for the training plan this app encodes.
 
