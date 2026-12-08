@@ -8,7 +8,15 @@ import kotlin.math.roundToInt
 enum class ActivityType(val baseXp: Int) {
     MAIN_SESSION(100),
     KEEPER(30),
+    BONUS(60),
     DOG_WALK(10),
+}
+
+/** How a logged session counts in XP, streaks and stats. */
+fun com.nathancameron.habit.domain.workout.SessionKind.activityType(): ActivityType = when (this) {
+    com.nathancameron.habit.domain.workout.SessionKind.MAIN -> ActivityType.MAIN_SESSION
+    com.nathancameron.habit.domain.workout.SessionKind.KEEPER -> ActivityType.KEEPER
+    com.nathancameron.habit.domain.workout.SessionKind.BONUS -> ActivityType.BONUS
 }
 
 data class Activity(val date: LocalDate, val type: ActivityType)

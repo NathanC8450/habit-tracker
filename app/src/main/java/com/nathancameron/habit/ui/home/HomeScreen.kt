@@ -49,6 +49,7 @@ import com.nathancameron.habit.data.WorkoutRepository
 import com.nathancameron.habit.domain.WorkoutService
 import com.nathancameron.habit.domain.workout.Program
 import com.nathancameron.habit.domain.workout.SessionKind
+import com.nathancameron.habit.domain.workout.sessionEmoji
 import com.nathancameron.habit.domain.workout.TodayKind
 import com.nathancameron.habit.domain.workout.WeekRules
 import com.nathancameron.habit.ui.theme.Coral
@@ -233,7 +234,7 @@ internal fun WeekPlanner(s: HomeUiState, onToggle: (DayOfWeek) -> Unit) {
 private fun RecentRow(session: LoggedSession) {
     val name = Program.allTemplates[session.templateId]?.name ?: session.templateId
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(if (session.kind == SessionKind.MAIN) "💪" else "✨")
+        Text(sessionEmoji(session.kind))
         Spacer(Modifier.padding(4.dp))
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.bodyMedium)

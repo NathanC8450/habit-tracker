@@ -31,7 +31,14 @@ data class Exercise(
     val maxLevel: Int get() = levels.size
 }
 
-enum class SessionKind { MAIN, KEEPER }
+/** MAIN and KEEPER run the weekly plan; BONUS is an optional extra (e.g. Arm day) that never replaces them. */
+enum class SessionKind { MAIN, KEEPER, BONUS }
+
+fun sessionEmoji(kind: SessionKind): String = when (kind) {
+    SessionKind.MAIN -> "💪"
+    SessionKind.KEEPER -> "✨"
+    SessionKind.BONUS -> "💥"
+}
 
 data class SessionTemplate(
     val id: String,
@@ -39,6 +46,8 @@ data class SessionTemplate(
     val kind: SessionKind,
     val minutes: Int,
     val exerciseIds: List<String>,
+    /** Optional how-to-run-it note shown at the top of the session. */
+    val description: String? = null,
 )
 
 /**
@@ -186,6 +195,54 @@ object Program {
                 lv(2, "Single-leg calf raise", "Log the weaker side", 8, 15),
             ),
         ),
+        // ---- Arm day (bonus): biceps & triceps for muscle growth ----
+        Exercise(
+            id = "db_curl", name = "Dumbbell curl", measure = Measure.REPS, sets = 3, perSide = false,
+            jointNote = "Stop just short of locking your elbows at the bottom; hypermobile elbows snap straight.",
+            levels = listOf(
+                lv(1, "8 kg curl", "One 8 kg in each hand, palms up", 8, 12),
+                lv(2, "8 kg curl", "One 8 kg in each hand, palms up", 12, 15),
+                lv(3, "8 kg curl, 3 s lower", "Slow the lowering right down", 10, 15),
+                lv(4, "8 kg curl, pause + 3 s lower", "1 s squeeze at the top, then 3 s down", 10, 15),
+            ),
+        ),
+        Exercise(
+            id = "hammer_curl", name = "Hammer curl", measure = Measure.REPS, sets = 3, perSide = false,
+            jointNote = "Wrists neutral (thumbs up), elbows soft at the bottom.",
+            levels = listOf(
+                lv(1, "8 kg hammer curl", "Thumbs up, both arms together", 10, 15),
+                lv(2, "8 kg hammer curl, 3 s lower", "Slow lowering", 10, 15),
+                lv(3, "8 kg cross-body hammer curl, 3 s lower", "Curl towards the opposite shoulder", 12, 15),
+            ),
+        ),
+        Exercise(
+            id = "overhead_tri_ext", name = "Overhead triceps extension", measure = Measure.REPS, sets = 3, perSide = false,
+            jointNote = "Seated with your back supported; stop just short of locking out overhead.",
+            levels = listOf(
+                lv(1, "8 kg overhead extension", "Both hands on one 8 kg", 12, 20),
+                lv(2, "20 kg overhead extension", "Both hands cupping one end of the 20 kg", 6, 10),
+                lv(3, "20 kg overhead extension", "Both hands cupping one end of the 20 kg", 10, 12),
+                lv(4, "20 kg overhead extension, 3 s lower", "Slow lowering behind your head", 8, 12),
+            ),
+        ),
+        Exercise(
+            id = "close_grip_push_up", name = "Close-grip push-up", measure = Measure.REPS, sets = 3, perSide = false,
+            jointNote = "Hands shoulder-width, elbows brushing your sides; stop short of locking out.",
+            levels = listOf(
+                lv(1, "Counter close-grip push-up", "Hands on the kitchen counter", 8, 15),
+                lv(2, "Sofa close-grip push-up", "Hands on a sturdy, lower surface", 8, 15),
+                lv(3, "Floor close-grip push-up", "Full push-up, narrow hands", 5, 12),
+                lv(4, "Tempo floor close-grip push-up", "3 s down, push up", 6, 12),
+            ),
+        ),
+        Exercise(
+            id = "floor_tri_ext", name = "Lying triceps extension", measure = Measure.REPS, sets = 2, perSide = false,
+            jointNote = "Upper arms stay still; lower the weights beside your head under control.",
+            levels = listOf(
+                lv(1, "2 × 8 kg lying extension", "Lying on the floor, palms facing each other", 12, 20),
+                lv(2, "2 × 8 kg lying extension, 3 s lower", "Slow lowering", 12, 20),
+            ),
+        ),
     ).associateBy { it.id }
 
     val sessionA = SessionTemplate(
@@ -204,8 +261,19 @@ object Program {
         SessionTemplate("keeper_3", "Keeper: control", SessionKind.KEEPER, 8, listOf("calf_raise", "side_plank", "goblet_box_squat")),
     )
 
+    /** Optional extras. They earn XP and progress their own exercises but never replace a main session or keeper. */
+    val bonuses: List<SessionTemplate> = listOf(
+        SessionTemplate(
+            id = "bonus_arms", name = "Arm day: biceps & triceps", kind = SessionKind.BONUS, minutes = 25,
+            exerciseIds = listOf("db_curl", "overhead_tri_ext", "hammer_curl", "close_grip_push_up", "floor_tri_ext"),
+            description = "For muscle growth: finish each set with 1–2 reps left. Short on time? Pair them up: " +
+                "curl + overhead extension, then hammer curl + close-grip push-up, resting after each pair. " +
+                "Skip it the evening before a main session, because rows and push-ups need fresh arms.",
+        ),
+    )
+
     val allTemplates: Map<String, SessionTemplate> =
-        (listOf(sessionA, sessionB) + keepers).associateBy { it.id }
+        (listOf(sessionA, sessionB) + keepers + bonuses).associateBy { it.id }
 
     /** Alternate A and B; start with A. */
     fun nextMain(lastMainTemplateId: String?): SessionTemplate =
@@ -222,8 +290,14 @@ object Program {
     fun setsFor(template: SessionTemplate, exercise: Exercise): Int =
         if (template.kind == SessionKind.KEEPER) minOf(2, exercise.sets) else exercise.sets
 
-    /** Default rest between sets: enough to get your breath and form back. */
-    fun restSecondsFor(kind: SessionKind): Int = if (kind == SessionKind.MAIN) 90 else 45
+    /** Default rest between sets when an exercise has no guide: enough to get your breath and form back. */
+    fun restSecondsFor(kind: SessionKind): Int = if (kind == SessionKind.KEEPER) 45 else 90
+
+    /** Rest for one exercise: from its guide, but keepers stay brisk (45 s at most). */
+    fun restSecondsFor(kind: SessionKind, exerciseId: String): Int {
+        val guided = ExerciseGuides.forExercise(exerciseId)?.restSeconds ?: restSecondsFor(kind)
+        return if (kind == SessionKind.KEEPER) minOf(guided, 45) else guided
+    }
 
     /** How far back a session or walk can be backfilled from paper notes. */
     const val BACKFILL_DAYS = 14L

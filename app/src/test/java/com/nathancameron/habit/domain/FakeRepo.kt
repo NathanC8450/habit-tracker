@@ -7,6 +7,7 @@ import com.nathancameron.habit.data.SessionDetail
 import com.nathancameron.habit.data.WorkoutRepository
 import com.nathancameron.habit.domain.game.Activity
 import com.nathancameron.habit.domain.game.ActivityType
+import com.nathancameron.habit.domain.game.activityType
 import com.nathancameron.habit.domain.workout.Effort
 import com.nathancameron.habit.domain.workout.ExerciseResult
 import com.nathancameron.habit.domain.workout.SessionKind
@@ -34,7 +35,7 @@ class FakeRepo : WorkoutRepository {
     override fun observeWeekPlan(weekStart: LocalDate): Flow<Set<DayOfWeek>> = emptyFlow()
 
     override suspend fun activities(): List<Activity> =
-        live().map { Activity(it.date, if (it.kind == SessionKind.MAIN) ActivityType.MAIN_SESSION else ActivityType.KEEPER) } +
+        live().map { Activity(it.date, it.kind.activityType()) } +
             walks.map { Activity(it, ActivityType.DOG_WALK) }
 
     override suspend fun sessionDetails(): List<SessionDetail> =
@@ -46,7 +47,7 @@ class FakeRepo : WorkoutRepository {
         live().filter { it.kind == SessionKind.MAIN }.maxWithOrNull(compareBy({ it.date }, { it.createdAt }))?.templateId
 
     override suspend fun lastValuesAtLevel(exerciseId: String, level: Int): List<Int>? {
-        val mains = live().filter { it.kind == SessionKind.MAIN }.sortedWith(compareBy({ it.date }, { it.createdAt }))
+        val mains = live().filter { it.kind != SessionKind.KEEPER }.sortedWith(compareBy({ it.date }, { it.createdAt }))
         return mains.flatMap { s -> exercises.filter { it.sessionId == s.id } }
             .lastOrNull { it.exerciseId == exerciseId && it.level == level }?.setValues
     }

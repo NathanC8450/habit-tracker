@@ -47,6 +47,7 @@ import com.nathancameron.habit.domain.workout.Effort
 import com.nathancameron.habit.domain.workout.Measure
 import com.nathancameron.habit.domain.workout.Program
 import com.nathancameron.habit.domain.workout.SessionKind
+import com.nathancameron.habit.domain.workout.sessionEmoji
 import com.nathancameron.habit.ui.session.EffortAndPain
 import com.nathancameron.habit.ui.session.SetStepper
 import com.nathancameron.habit.ui.theme.Mint
@@ -185,7 +186,7 @@ private fun SessionCard(detail: SessionDetail, onEdit: (LoggedExercise) -> Unit,
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text((if (s.kind == SessionKind.MAIN) "💪 " else "✨ ") + name, fontWeight = FontWeight.Bold)
+                    Text(sessionEmoji(s.kind) + " " + name, fontWeight = FontWeight.Bold)
                     Text("${s.date.format(DAY)} · +${s.xp} XP", style = MaterialTheme.typography.bodySmall)
                 }
                 TextButton(onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }

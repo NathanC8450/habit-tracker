@@ -178,6 +178,7 @@ data class Stats(
     val longestStreak: Int,
     val comebacks: Int,
     val weekStreak: Int,
+    val bonuses: Int = 0,
 )
 
 data class Achievement(
@@ -194,6 +195,8 @@ object Achievements {
         Achievement("first_main", "💪", "First Rep", "Finish your first main session") { it.mains >= 1 },
         Achievement("mains_10", "🏋️", "Getting Strong", "Finish 10 main sessions") { it.mains >= 10 },
         Achievement("mains_25", "🦾", "Iron Habit", "Finish 25 main sessions") { it.mains >= 25 },
+        Achievement("bonus_1", "💥", "Extra Credit", "Finish a bonus workout") { it.bonuses >= 1 },
+        Achievement("bonus_10", "🦍", "Pump Club", "Finish 10 bonus workouts") { it.bonuses >= 10 },
         Achievement("keepers_10", "✨", "Keeper of the Flame", "Do 10 keepers") { it.keepers >= 10 },
         Achievement("walks_30", "🐕", "Good Walker", "Log 30 dog walks") { it.walks >= 30 },
         Achievement("streak_3", "🔥", "Warming Up", "Show up 3 days in a row") { it.longestStreak >= 3 },

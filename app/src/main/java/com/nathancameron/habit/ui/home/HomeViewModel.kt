@@ -8,6 +8,7 @@ import com.nathancameron.habit.domain.Tonight
 import com.nathancameron.habit.domain.WorkoutService
 import com.nathancameron.habit.domain.game.Activity
 import com.nathancameron.habit.domain.game.ActivityType
+import com.nathancameron.habit.domain.game.activityType
 import com.nathancameron.habit.domain.game.Gamification
 import com.nathancameron.habit.domain.game.LevelProgress
 import com.nathancameron.habit.domain.workout.SessionKind
@@ -51,7 +52,7 @@ class HomeViewModel(
     val state: StateFlow<HomeUiState?> =
         combine(repo.observeSessions(), repo.observeWalks(), plan, date) { sessions, walks, plannedDays, today ->
             val activities = sessions.map {
-                Activity(it.date, if (it.kind == SessionKind.MAIN) ActivityType.MAIN_SESSION else ActivityType.KEEPER)
+                Activity(it.date, it.kind.activityType())
             } + walks.map { Activity(it.date, ActivityType.DOG_WALK) }
             val totalXp = sessions.sumOf { it.xp } + walks.sumOf { it.xp }
             val weekStart = WeekRules.weekStart(today)

@@ -12,6 +12,7 @@ import com.nathancameron.habit.data.db.newId
 import com.nathancameron.habit.data.db.now
 import com.nathancameron.habit.domain.game.Activity
 import com.nathancameron.habit.domain.game.ActivityType
+import com.nathancameron.habit.domain.game.activityType
 import com.nathancameron.habit.domain.workout.Effort
 import com.nathancameron.habit.domain.workout.ExerciseResult
 import com.nathancameron.habit.domain.workout.SessionKind
@@ -45,7 +46,7 @@ class LocalWorkoutRepository(private val db: AppDatabase) : WorkoutRepository {
         val sessions = dao.allSessions().map {
             Activity(
                 LocalDate.ofEpochDay(it.dateEpochDay),
-                if (it.kind == SessionKind.MAIN.name) ActivityType.MAIN_SESSION else ActivityType.KEEPER,
+                SessionKind.valueOf(it.kind).activityType(),
             )
         }
         val walks = dao.allWalks().map { Activity(LocalDate.ofEpochDay(it.dateEpochDay), ActivityType.DOG_WALK) }
@@ -87,7 +88,7 @@ class LocalWorkoutRepository(private val db: AppDatabase) : WorkoutRepository {
                 setValues = it.setValues,
                 effort = it.effort.name,
                 jointPain = it.jointPain,
-                countsForProgression = kind == SessionKind.MAIN,
+                countsForProgression = kind != SessionKind.KEEPER,
             )
         }
         db.withTransaction {

@@ -1,5 +1,11 @@
 package com.nathancameron.habit.ui.session
 
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import android.app.DatePickerDialog
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -44,6 +50,8 @@ import com.nathancameron.habit.domain.WorkoutService
 import com.nathancameron.habit.domain.workout.Advice
 import com.nathancameron.habit.domain.workout.Effort
 import com.nathancameron.habit.domain.workout.Measure
+import com.nathancameron.habit.domain.workout.ExerciseGuide
+import com.nathancameron.habit.domain.workout.ExerciseGuides
 import com.nathancameron.habit.domain.workout.Program
 import com.nathancameron.habit.domain.workout.SessionKind
 import com.nathancameron.habit.ui.theme.Coral
@@ -82,7 +90,6 @@ fun SessionScreen(templateId: String, instanceKey: Int, service: WorkoutService,
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return@Scaffold
         }
-        val restSeconds = Program.restSecondsFor(session.template.kind)
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
@@ -91,16 +98,25 @@ fun SessionScreen(templateId: String, instanceKey: Int, service: WorkoutService,
             item {
                 Text(session.template.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
                 Text(
-                    if (session.template.kind == SessionKind.MAIN) "Slow, controlled reps. Stop about 2 reps before you'd fail."
-                    else "Easy on purpose. Showing up is the win tonight.",
+                    when (session.template.kind) {
+                        SessionKind.MAIN -> "Slow, controlled reps. Stop about 2 reps before you'd fail."
+                        SessionKind.KEEPER -> "Easy on purpose. Showing up is the win tonight."
+                        SessionKind.BONUS -> "Muscle-growth session: finish each set with 1–2 reps left."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                session.template.description?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic)
+                }
             }
             item { DateCard(vm) }
-            if (session.template.kind == SessionKind.MAIN) {
+            if (session.template.kind != SessionKind.KEEPER) {
                 item { WarmUpCard() }
             }
-            items(vm.entries, key = { it.planned.exercise.id }) { ExerciseCard(it) { vm.startRest(restSeconds) } }
+            items(vm.entries, key = { it.planned.exercise.id }) { entry ->
+                val rest = Program.restSecondsFor(session.template.kind, entry.planned.exercise.id)
+                ExerciseCard(entry, rest) { vm.startRest(rest) }
+            }
             item {
                 vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Button(
@@ -188,7 +204,7 @@ private fun WarmUpCard() {
 }
 
 @Composable
-private fun ExerciseCard(entry: EntryState, onRest: () -> Unit) {
+private fun ExerciseCard(entry: EntryState, restSeconds: Int, onRest: () -> Unit) {
     val p = entry.planned
     val level = p.exercise.level(p.level)
     val unit = if (p.exercise.measure == Measure.SECONDS) "s" else "reps"
@@ -196,7 +212,9 @@ private fun ExerciseCard(entry: EntryState, onRest: () -> Unit) {
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
+            val guide = ExerciseGuides.forExercise(p.exercise.id)
             Text(p.exercise.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            guide?.let { Text(it.type, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold) }
             Text("Level ${p.level}/${p.exercise.maxLevel} · ${level.name}", color = MaterialTheme.colorScheme.primary)
             Text(level.cue, style = MaterialTheme.typography.bodySmall)
             p.exercise.jointNote?.let {
@@ -206,6 +224,8 @@ private fun ExerciseCard(entry: EntryState, onRest: () -> Unit) {
                 "Range ${level.min}–${level.max} $unit × ${p.sets}" + if (p.exercise.perSide) " (log your weaker side)" else "",
                 style = MaterialTheme.typography.bodySmall,
             )
+            Text("⏱ Rest ${formatRest(restSeconds)} between sets", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+            guide?.let { HowToSection(it) }
             Spacer(Modifier.height(8.dp))
 
             entry.values.forEachIndexed { i, value ->
@@ -291,4 +311,31 @@ private fun OutcomeDialog(outcome: SessionOutcome, onClose: () -> Unit) {
             }
         },
     )
+}
+
+
+private fun formatRest(seconds: Int): String =
+    if (seconds % 60 == 0) "${seconds / 60} min" else if (seconds > 60) "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}" else "${seconds}s"
+
+/** Collapsed by default so the logging stays front and centre; tap to see steps, form tips and links. */
+@Composable
+private fun HowToSection(guide: ExerciseGuide) {
+    var open by remember { mutableStateOf(false) }
+    val uri = LocalUriHandler.current
+    TextButton(onClick = { open = !open }, contentPadding = PaddingValues(0.dp)) {
+        Text(if (open) "▾ Hide how-to" else "▸ How to do it · form tips")
+    }
+    if (!open) return
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        guide.steps.forEachIndexed { i, step -> Text("${i + 1}. $step", style = MaterialTheme.typography.bodySmall) }
+        Spacer(Modifier.height(4.dp))
+        Text("Do", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        guide.dos.forEach { Text("✅ $it", style = MaterialTheme.typography.bodySmall) }
+        Text("Don't", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        guide.donts.forEach { Text("❌ $it", style = MaterialTheme.typography.bodySmall) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { uri.openUri(guide.youtubeUrl) }) { Text("▶ YouTube") }
+            OutlinedButton(onClick = { uri.openUri(guide.wikiHowUrl) }) { Text("📖 wikiHow") }
+        }
+    }
 }

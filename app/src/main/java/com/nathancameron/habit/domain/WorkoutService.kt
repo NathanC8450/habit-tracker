@@ -3,6 +3,7 @@ package com.nathancameron.habit.domain
 import com.nathancameron.habit.data.WorkoutRepository
 import com.nathancameron.habit.domain.game.ActivityType
 import com.nathancameron.habit.domain.game.Gamification
+import com.nathancameron.habit.domain.game.activityType
 import com.nathancameron.habit.domain.workout.Advice
 import com.nathancameron.habit.domain.workout.Effort
 import com.nathancameron.habit.domain.workout.LevelReplay
@@ -53,7 +54,8 @@ class WorkoutService(
             plannedDays = repo.weekPlan(thisWeek),
             mainDatesThisWeek = mains.filter { WeekRules.weekStart(it) == thisWeek && it <= date },
             lastMainDate = mains.filter { it <= date }.maxOrNull(),
-            trainedToday = activities.any { it.date == date && it.type != ActivityType.DOG_WALK },
+            // Only the plan's own sessions settle tonight; a bonus Arm day doesn't replace a main session.
+            trainedToday = activities.any { it.date == date && (it.type == ActivityType.MAIN_SESSION || it.type == ActivityType.KEEPER) },
         )
     }
 
@@ -97,7 +99,7 @@ class WorkoutService(
      */
     suspend fun logSession(template: SessionTemplate, results: List<ExerciseResult>, date: LocalDate = today()): SessionOutcome {
         requireLoggable(date)
-        val type = if (template.kind == SessionKind.MAIN) ActivityType.MAIN_SESSION else ActivityType.KEEPER
+        val type = template.kind.activityType()
         val historyBefore = repo.activities().filter { it.date < date }
         val multiplier = Gamification.multiplier(historyBefore, date)
         val xp = Gamification.xpFor(type, historyBefore, date)
@@ -106,7 +108,7 @@ class WorkoutService(
             val exercise = Program.exercises.getValue(r.exerciseId)
             // Main sessions drive progression. In a keeper, only joint pain counts: it always steps down.
             val advice = when {
-                template.kind == SessionKind.MAIN -> ProgressionEngine.advise(exercise, r)
+                template.kind != SessionKind.KEEPER -> ProgressionEngine.advise(exercise, r)
                 r.jointPain -> ProgressionEngine.advise(exercise, r)
                 else -> null
             }

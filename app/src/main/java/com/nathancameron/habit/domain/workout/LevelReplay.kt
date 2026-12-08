@@ -17,7 +17,7 @@ data class ReplayEntry(
  * no fragile "undo" step: start everyone at their baseline (level 1, or the starting level the
  * setup questionnaire picked) and walk the history again.
  *
- * - Main sessions: LevelUp / LevelDown advice sets the level; Hold leaves it alone.
+ * - Main and bonus sessions: LevelUp / LevelDown advice sets the level; Hold leaves it alone.
  * - Keepers: only joint pain counts, and it can only step down.
  */
 object LevelReplay {
@@ -27,7 +27,7 @@ object LevelReplay {
         entries.sortedWith(compareBy<ReplayEntry>({ it.date }, { it.createdAt })).forEach { entry ->
             entry.results.forEach { result ->
                 val exercise = Program.exercises[result.exerciseId] ?: return@forEach
-                val counts = entry.kind == SessionKind.MAIN || result.jointPain
+                val counts = entry.kind != SessionKind.KEEPER || result.jointPain
                 if (!counts) return@forEach
                 when (val advice = ProgressionEngine.advise(exercise, result)) {
                     is Advice.LevelUp -> levels[exercise.id] = advice.toLevel

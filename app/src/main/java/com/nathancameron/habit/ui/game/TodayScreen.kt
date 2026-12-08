@@ -55,6 +55,7 @@ import com.nathancameron.habit.data.WorkoutRepository
 import com.nathancameron.habit.domain.WorkoutService
 import com.nathancameron.habit.domain.game.Economy
 import com.nathancameron.habit.domain.game.Tier
+import com.nathancameron.habit.domain.workout.Program
 import com.nathancameron.habit.ui.home.HomeViewModel
 import com.nathancameron.habit.ui.home.StatPill
 import com.nathancameron.habit.ui.home.TonightCard
@@ -109,6 +110,7 @@ fun TodayScreen(
         item { PlayerHeader(g) }
         item { QuestsCard(g, gameVm::claimChest) }
         item { TonightCard(h, onStart) }
+        item { BonusCard(onStart) }
         item {
             HabitsCard(
                 rows = g.habits,
@@ -308,4 +310,28 @@ private fun HabitDialog(
         confirmButton = { Button(onClick = { onSave(name, emoji, tier) }, enabled = name.isNotBlank()) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+@Composable
+private fun BonusCard(onStart: (String) -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Extra sessions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+            Text(
+                "Optional add-ons: +60 XP each. They don't replace tonight's session.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Program.bonuses.forEach { t ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("💥", fontSize = 22.sp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(t.name, fontWeight = FontWeight.SemiBold)
+                        Text("~${t.minutes} min · ${t.exerciseIds.size} exercises", style = MaterialTheme.typography.labelSmall)
+                    }
+                    Button(onClick = { onStart(t.id) }) { Text("Start") }
+                }
+            }
+        }
+    }
 }

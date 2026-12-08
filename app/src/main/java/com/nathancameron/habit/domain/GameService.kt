@@ -229,6 +229,7 @@ class GameService(
             longestStreak = Streaks.longest(active),
             comebacks = Streaks.comebacks(active),
             weekStreak = Gamification.weekStreak(activities, today()),
+            bonuses = activities.count { it.type == ActivityType.BONUS },
         )
     }
 
