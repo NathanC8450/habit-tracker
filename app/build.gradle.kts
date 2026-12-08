@@ -66,10 +66,10 @@ dependencies {
 
 // Robolectric normally downloads its Android jars itself at test time, which can fail on CI runners.
 // Let Gradle resolve them instead (same repositories as every other dependency) and point Robolectric
-// at the folder. Both instrumentation suffixes are requested leniently; whichever exists is used.
+// at the folder.
 val robolectricJars: Configuration by configurations.creating { isTransitive = false }
 dependencies {
-    listOf("i6", "i7").forEach { robolectricJars("org.robolectric:android-all-instrumented:14-robolectric-10818077-$it") }
+    robolectricJars("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") // matches Robolectric 4.16.x
 }
 val robolectricJarDir = layout.buildDirectory.dir("robolectric-jars")
 val copyRobolectricJars by tasks.registering(Copy::class) {
