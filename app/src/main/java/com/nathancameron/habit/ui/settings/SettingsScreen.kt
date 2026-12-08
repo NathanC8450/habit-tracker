@@ -1,5 +1,7 @@
 package com.nathancameron.habit.ui.settings
 
+import androidx.compose.foundation.layout.Spacer
+import com.nathancameron.habit.ui.theme.TimeField
 import com.nathancameron.habit.data.BackupManager
 import java.time.LocalDate
 import androidx.compose.runtime.setValue
@@ -11,7 +13,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.net.Uri
-import android.app.TimePickerDialog
 import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
@@ -88,15 +89,13 @@ fun SettingsScreen(settings: SettingsRepository, backup: BackupManager, onBack: 
                             style = MaterialTheme.typography.bodySmall,
                         )
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                            Text(time.format(DateTimeFormatter.ofPattern("HH:mm")), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-                            FilledTonalButton(onClick = {
-                                TimePickerDialog(
-                                    context,
-                                    { _, h, m -> vm.setReminderTime(context, LocalTime.of(h, m)) },
-                                    time.hour, time.minute,
-                                    DateFormat.is24HourFormat(context),
-                                ).show()
-                            }) { Text("Change") }
+                            TimeField(
+                                minuteOfDay = time.hour * 60 + time.minute,
+                                onChange = { m -> vm.setReminderTime(context, LocalTime.of(m / 60, m % 60)) },
+                                sheetTitle = "Evening reminder",
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text("Tap to change", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }

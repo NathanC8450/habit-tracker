@@ -1,5 +1,6 @@
 package com.nathancameron.habit.ui.onboarding
 
+import com.nathancameron.habit.ui.theme.TimeField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -213,11 +214,12 @@ fun OnboardingScreen(
                     Text("⏰", fontSize = 48.sp)
                     Title("Evening nudge")
                     Body("One reminder a day: tonight's workout, or on Sundays, planning the week. It stays quiet if you've already trained.")
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        FilledTonalButton(onClick = { reminder = reminder.minusMinutes(15) }) { Text("−15m") }
-                        Text(reminder.format(DateTimeFormatter.ofPattern("HH:mm")), fontSize = 34.sp, fontWeight = FontWeight.Black)
-                        FilledTonalButton(onClick = { reminder = reminder.plusMinutes(15) }) { Text("+15m") }
-                    }
+                    TimeField(
+                        minuteOfDay = reminder.hour * 60 + reminder.minute,
+                        onChange = { m -> reminder = LocalTime.of(m / 60, m % 60) },
+                        sheetTitle = "Evening nudge",
+                    )
+                    Body("Tap the time to change it.")
                     Spacer(Modifier.height(8.dp))
                     Body("You'll start with ${picks.size} habit${if (picks.size == 1) "" else "s"}, daily quests, the word game and your workout plan.")
                 }

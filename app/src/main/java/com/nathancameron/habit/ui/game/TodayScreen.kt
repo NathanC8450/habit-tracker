@@ -1,5 +1,6 @@
 package com.nathancameron.habit.ui.game
 
+import com.nathancameron.habit.ui.theme.TimeField
 import com.nathancameron.habit.ui.theme.Accent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -254,9 +255,10 @@ private fun HabitRowView(row: HabitRow, editMode: Boolean, onTap: () -> Unit, on
                 textDecoration = if (row.checkedToday) TextDecoration.LineThrough else null,
             )
             TierLabel(h.tier)
+            val use24h = android.text.format.DateFormat.is24HourFormat(androidx.compose.ui.platform.LocalContext.current)
             val details = buildList {
                 if (!h.isDaily) add(if (p.weekGoalMet) "✓ ${p.daysThisWeek}/${h.perWeek} this week, goal met" else "${p.daysThisWeek}/${h.perWeek} this week")
-                h.reminderMinute?.let { add("⏰ " + formatMinute(it)) }
+                h.reminderMinute?.let { add("⏰ " + com.nathancameron.habit.domain.TimeOfDay.format(it, use24h)) }
             }
             if (details.isNotEmpty()) Text(details.joinToString("  ·  "), style = MaterialTheme.typography.labelSmall)
         }
@@ -289,7 +291,6 @@ private fun HabitRowView(row: HabitRow, editMode: Boolean, onTap: () -> Unit, on
     }
 }
 
-fun formatMinute(minute: Int): String = "%02d:%02d".format(minute / 60, minute % 60)
 
 @Composable
 fun TierLabel(tier: Tier) {
@@ -348,8 +349,10 @@ private fun HabitDialog(
                     )
                 }
                 reminder?.let { r ->
-                    Stepper("Remind me at", formatMinute(r),
-                        onMinus = { reminder = Math.floorMod(r - 15, 24 * 60) }, onPlus = { reminder = Math.floorMod(r + 15, 24 * 60) })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Remind me at", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        TimeField(minuteOfDay = r, onChange = { reminder = it }, sheetTitle = "Remind me at", large = false)
+                    }
                     Text("Only if it's not done yet (or, for weekly habits, if the week's goal isn't met).", style = MaterialTheme.typography.labelSmall)
                 }
                 if (onDelete != null) {
