@@ -25,7 +25,10 @@ enum class Joint(val label: String) { KNEES("Knees"), BACK("Lower back"), SHOULD
 data class Profile(
     val name: String = "",
     val heightCm: Int? = null,
-    val weightKg: Int? = null,
+    /** Stored in kg whatever unit you entered it in; tenths matter for lb/stone round-trips. */
+    val weightKg: Double? = null,
+    val heightUnit: HeightUnit = HeightUnit.FT_IN,
+    val weightUnit: WeightUnit = WeightUnit.ST_LB,
     val gender: Gender = Gender.UNSAID,
     val goal: Goal = Goal.STRENGTH,
     val pushups: PushupBand = PushupBand.ZERO_TWO,
@@ -95,6 +98,8 @@ object Onboarding {
         "name" to p.name.replace(";", " ").replace("=", " "),
         "height" to (p.heightCm?.toString() ?: ""),
         "weight" to (p.weightKg?.toString() ?: ""),
+        "heightUnit" to p.heightUnit.name,
+        "weightUnit" to p.weightUnit.name,
         "gender" to p.gender.name,
         "goal" to p.goal.name,
         "pushups" to p.pushups.name,
@@ -112,7 +117,9 @@ object Onboarding {
         return Profile(
             name = m["name"] ?: "",
             heightCm = m["height"]?.toIntOrNull(),
-            weightKg = m["weight"]?.toIntOrNull(),
+            weightKg = m["weight"]?.toDoubleOrNull(),
+            heightUnit = enumOr(HeightUnit.values(), "heightUnit", HeightUnit.FT_IN),
+            weightUnit = enumOr(WeightUnit.values(), "weightUnit", WeightUnit.ST_LB),
             gender = enumOr(Gender.values(), "gender", Gender.UNSAID),
             goal = enumOr(Goal.values(), "goal", Goal.STRENGTH),
             pushups = enumOr(PushupBand.values(), "pushups", PushupBand.ZERO_TWO),
@@ -128,4 +135,50 @@ object Onboarding {
             val i = part.indexOf(':')
             if (i < 0) null else part.substring(0, i) to (part.substring(i + 1).toIntOrNull() ?: return@mapNotNull null)
         }.toMap()
+}
+
+enum class HeightUnit(val label: String) { CM("cm"), FT_IN("ft & in") }
+
+enum class WeightUnit(val label: String) { KG("kg"), ST_LB("st & lb"), LB("lb") }
+
+/** Unit conversions. Height is stored in whole cm, weight in kg (one decimal). */
+object Units {
+    private const val CM_PER_INCH = 2.54
+    private const val KG_PER_LB = 0.45359237
+
+    fun cmFromFtIn(feet: Int, inches: Int): Int = Math.round((feet * 12 + inches) * CM_PER_INCH).toInt()
+
+    /** Rounded to the nearest inch, carrying 12 in into a foot. */
+    fun ftInFromCm(cm: Int): Pair<Int, Int> {
+        val totalInches = Math.round(cm / CM_PER_INCH).toInt()
+        return totalInches / 12 to totalInches % 12
+    }
+
+    fun kgFromLb(lb: Double): Double = round1(lb * KG_PER_LB)
+    fun kgFromStLb(stone: Int, lb: Double): Double = kgFromLb(stone * 14 + lb)
+    fun lbFromKg(kg: Double): Int = Math.round(kg / KG_PER_LB).toInt()
+    fun stLbFromKg(kg: Double): Pair<Int, Int> {
+        val lb = lbFromKg(kg)
+        return lb / 14 to lb % 14
+    }
+
+    fun round1(x: Double): Double = Math.round(x * 10) / 10.0
+
+    /** Sensible first guess from the phone's country: UK/Ireland know stone; the US uses lb. */
+    fun defaultsFor(countryCode: String): Pair<HeightUnit, WeightUnit> = when (countryCode.uppercase()) {
+        "GB", "IE" -> HeightUnit.FT_IN to WeightUnit.ST_LB
+        "US", "LR", "MM" -> HeightUnit.FT_IN to WeightUnit.LB
+        else -> HeightUnit.CM to WeightUnit.KG
+    }
+
+    fun formatHeight(cm: Int, unit: HeightUnit): String = when (unit) {
+        HeightUnit.CM -> "$cm cm"
+        HeightUnit.FT_IN -> ftInFromCm(cm).let { (f, i) -> "$f′ $i″" }
+    }
+
+    fun formatWeight(kg: Double, unit: WeightUnit): String = when (unit) {
+        WeightUnit.KG -> "${round1(kg)} kg"
+        WeightUnit.LB -> "${lbFromKg(kg)} lb"
+        WeightUnit.ST_LB -> stLbFromKg(kg).let { (st, lb) -> "$st st $lb lb" }
+    }
 }

@@ -1,5 +1,6 @@
 package com.nathancameron.habit.ui.game
 
+import com.nathancameron.habit.ui.theme.Accent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.nathancameron.habit.ui.theme.AppTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -115,7 +116,7 @@ private fun WordCard(day: WordDay, vm: GameViewModel) {
                     }
                 }
             }
-            error?.let { Text(it, color = Coral, style = MaterialTheme.typography.bodySmall) }
+            error?.let { Text(it, color = Accent.coral, style = MaterialTheme.typography.bodySmall) }
             if (!day.finished) {
                 Spacer(Modifier.height(6.dp))
                 val rows = listOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")
@@ -182,7 +183,7 @@ private fun CheckInCard(savedMood: Int?, savedText: String?, onSave: (Int, Strin
                     ) { Text(e, fontSize = 24.sp) }
                 }
             }
-            OutlinedTextField(
+            AppTextField(
                 value = text,
                 onValueChange = { text = it },
                 label = { Text("What did you do today?") },

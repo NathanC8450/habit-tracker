@@ -1,5 +1,6 @@
 package com.nathancameron.habit.ui.game
 
+import com.nathancameron.habit.ui.theme.Accent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +28,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.nathancameron.habit.ui.theme.AppTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -162,7 +163,7 @@ fun PlayerHeader(g: GameUiState) {
         LinearProgressIndicator(
             progress = { level.xpIntoLevel.toFloat() / level.xpForNextLevel },
             modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)),
-            color = Violet,
+            color = Accent.violet,
         )
         Text(
             "${level.xpIntoLevel} / ${level.xpForNextLevel} XP to level ${level.level + 1}",
@@ -293,9 +294,9 @@ fun formatMinute(minute: Int): String = "%02d:%02d".format(minute / 60, minute %
 @Composable
 fun TierLabel(tier: Tier) {
     val color = when (tier) {
-        Tier.LIGHT -> Mint
-        Tier.MEDIUM -> Sun
-        Tier.HEAVY -> Coral
+        Tier.LIGHT -> Accent.mint
+        Tier.MEDIUM -> Accent.sun
+        Tier.HEAVY -> Accent.coral
     }
     Text(
         "${tier.label} · +${tier.xp} XP · +${tier.coins} 🪙",
@@ -326,8 +327,8 @@ private fun HabitDialog(
                 Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Habit") }, singleLine = true)
-                OutlinedTextField(value = emoji, onValueChange = { emoji = it.take(4) }, label = { Text("Emoji") }, singleLine = true)
+                AppTextField(value = name, onValueChange = { name = it }, label = { Text("Habit") }, singleLine = true)
+                AppTextField(value = emoji, onValueChange = { emoji = it.take(4) }, label = { Text("Emoji") }, singleLine = true)
                 Text("How hard is this for you?", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Tier.values().forEach { t ->
@@ -352,7 +353,7 @@ private fun HabitDialog(
                     Text("Only if it's not done yet (or, for weekly habits, if the week's goal isn't met).", style = MaterialTheme.typography.labelSmall)
                 }
                 if (onDelete != null) {
-                    TextButton(onClick = onDelete) { Text("Delete habit", color = Coral) }
+                    TextButton(onClick = onDelete) { Text("Delete habit", color = Accent.coral) }
                 }
             }
         },

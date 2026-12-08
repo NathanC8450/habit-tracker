@@ -1,5 +1,6 @@
 package com.nathancameron.habit.ui.session
 
+import com.nathancameron.habit.ui.theme.Accent
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.runtime.setValue
@@ -292,8 +293,8 @@ private fun OutcomeDialog(outcome: SessionOutcome, onClose: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 when {
-                    outcome.multiplier >= 2.0 -> Text("Comeback bonus ×2: welcome back!", color = Coral, fontWeight = FontWeight.Bold)
-                    outcome.multiplier > 1.0 -> Text("Streak bonus ×${"%.2f".format(outcome.multiplier)}", color = Coral)
+                    outcome.multiplier >= 2.0 -> Text("Comeback bonus ×2: welcome back!", color = Accent.coral, fontWeight = FontWeight.Bold)
+                    outcome.multiplier > 1.0 -> Text("Streak bonus ×${"%.2f".format(outcome.multiplier)}", color = Accent.coral)
                 }
                 outcome.outcomes.forEach { o ->
                     val advice = o.advice ?: return@forEach

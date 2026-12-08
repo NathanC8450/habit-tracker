@@ -1,5 +1,6 @@
 package com.nathancameron.habit.ui.game
 
+import com.nathancameron.habit.ui.theme.Accent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +22,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.nathancameron.habit.ui.theme.AppTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -66,7 +67,7 @@ fun ShopScreen(gameVm: GameViewModel) {
                 Text("Reward shop", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
                 Text("Spend coins on real-life treats you set yourself. You earned them.", style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
-                Text("🪙 ${g.wallet.coins}", fontSize = 34.sp, fontWeight = FontWeight.Black, color = Sun)
+                Text("🪙 ${g.wallet.coins}", fontSize = 34.sp, fontWeight = FontWeight.Black, color = Accent.sun)
             }
         }
         item { FreezeCard(g.freezeTokens, g.wallet.coins, gameVm::buyFreeze) }
@@ -111,7 +112,7 @@ private fun RewardCard(reward: Reward, coins: Int, onRedeem: () -> Unit, onEdit:
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(reward.name, fontWeight = FontWeight.Bold)
-                    Text("${reward.cost} 🪙", color = Sun, fontWeight = FontWeight.Bold)
+                    Text("${reward.cost} 🪙", color = Accent.sun, fontWeight = FontWeight.Bold)
                 }
                 TextButton(onClick = onEdit) { Text("Edit") }
             }
@@ -125,7 +126,7 @@ private fun RewardCard(reward: Reward, coins: Int, onRedeem: () -> Unit, onEdit:
                 LinearProgressIndicator(
                     progress = { (coins.coerceAtLeast(0).toFloat() / reward.cost).coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                    color = Sun,
+                    color = Accent.sun,
                 )
                 Text("${reward.cost - coins.coerceAtLeast(0)} 🪙 to go", style = MaterialTheme.typography.labelSmall)
             }
@@ -149,9 +150,9 @@ private fun RewardDialog(
         title = { Text(if (reward == null) "New reward" else "Edit reward") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Reward") }, singleLine = true)
-                OutlinedTextField(value = emoji, onValueChange = { emoji = it.take(4) }, label = { Text("Emoji") }, singleLine = true)
-                OutlinedTextField(
+                AppTextField(value = name, onValueChange = { name = it }, label = { Text("Reward") }, singleLine = true)
+                AppTextField(value = emoji, onValueChange = { emoji = it.take(4) }, label = { Text("Emoji") }, singleLine = true)
+                AppTextField(
                     value = cost,
                     onValueChange = { cost = it.filter(Char::isDigit).take(6) },
                     label = { Text("Cost in coins") },
@@ -159,7 +160,7 @@ private fun RewardDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
                 Text("Tip: a main session pays about 25 coins, so 400 ≈ two weeks of steady work.", style = MaterialTheme.typography.labelSmall)
-                if (onDelete != null) TextButton(onClick = onDelete) { Text("Delete reward", color = Coral) }
+                if (onDelete != null) TextButton(onClick = onDelete) { Text("Delete reward", color = Accent.coral) }
             }
         },
         confirmButton = {

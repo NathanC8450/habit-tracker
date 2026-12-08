@@ -1,5 +1,6 @@
 package com.nathancameron.habit.ui.game
 
+import com.nathancameron.habit.ui.theme.Accent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -101,7 +102,7 @@ fun CelebrationHost(celebrations: Celebrations, onToast: suspend (String) -> Uni
                     when (current) {
                         is Celebration.LevelUp -> {
                             Text("⭐", fontSize = 56.sp)
-                            Text("LEVEL ${current.level}!", fontSize = 30.sp, fontWeight = FontWeight.Black, color = Violet)
+                            Text("LEVEL ${current.level}!", fontSize = 30.sp, fontWeight = FontWeight.Black, color = Accent.violet)
                             Text("You keep showing up. That's the whole game.", textAlign = TextAlign.Center)
                         }
                         is Celebration.Unlocked -> {
@@ -114,12 +115,12 @@ fun CelebrationHost(celebrations: Celebrations, onToast: suspend (String) -> Uni
                                 Text("${it.emoji} ${it.name}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                 Text(it.description, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                             }
-                            Text("+${current.achievements.size * Economy.ACHIEVEMENT_COINS} 🪙", color = Coral, fontWeight = FontWeight.Bold)
+                            Text("+${current.achievements.size * Economy.ACHIEVEMENT_COINS} 🪙", color = Accent.coral, fontWeight = FontWeight.Bold)
                         }
                         is Celebration.ChestOpened -> {
                             Text("🎁", fontSize = 56.sp)
                             Text("Daily chest opened!", fontSize = 24.sp, fontWeight = FontWeight.Black)
-                            Text("+${current.xp} XP   +${current.coins} 🪙", fontWeight = FontWeight.Bold, color = Coral)
+                            Text("+${current.xp} XP   +${current.coins} 🪙", fontWeight = FontWeight.Bold, color = Accent.coral)
                         }
                         is Celebration.Toast -> Unit
                     }

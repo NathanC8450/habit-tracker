@@ -3,6 +3,9 @@ package com.nathancameron.habit.domain
 import com.nathancameron.habit.domain.game.Experience
 import com.nathancameron.habit.domain.game.Gender
 import com.nathancameron.habit.domain.game.Goal
+import com.nathancameron.habit.domain.game.HeightUnit
+import com.nathancameron.habit.domain.game.Units
+import com.nathancameron.habit.domain.game.WeightUnit
 import com.nathancameron.habit.domain.game.Joint
 import com.nathancameron.habit.domain.game.Onboarding
 import com.nathancameron.habit.domain.game.Profile
@@ -15,7 +18,7 @@ import org.junit.Test
 class OnboardingTest {
 
     @Test fun profileRoundTrips() {
-        val p = Profile("Nathan; =x", 180, 82, Gender.MALE, Goal.FAT_LOSS, PushupBand.TEN_TWENTY, Experience.REGULAR, setOf(Joint.KNEES, Joint.BACK))
+        val p = Profile("Nathan; =x", 180, 82.5, gender = Gender.MALE, goal = Goal.FAT_LOSS, pushups = PushupBand.TEN_TWENTY, experience = Experience.REGULAR, joints = setOf(Joint.KNEES, Joint.BACK), heightUnit = HeightUnit.CM, weightUnit = WeightUnit.LB)
         val back = Onboarding.decode(Onboarding.encode(p))
         assertEquals(p.copy(name = "Nathan   x"), back)
         assertEquals(Profile(), Onboarding.decode(""))
@@ -47,5 +50,33 @@ class OnboardingTest {
             val s = Onboarding.suggestedFor(g)
             assertTrue(g.name, s.size in 2..5)
         }
+    }
+
+    @Test fun oldProfilesWithWholeKgStillDecode() {
+        val p = Onboarding.decode("name=N;height=180;weight=82;gender=MALE")
+        assertEquals(82.0, p.weightKg!!, 0.0)
+        assertEquals(HeightUnit.FT_IN, p.heightUnit)
+    }
+
+    @Test fun heightConversionsRoundTrip() {
+        assertEquals(180, Units.cmFromFtIn(5, 11))
+        assertEquals(5 to 11, Units.ftInFromCm(180))
+        assertEquals(6 to 0, Units.ftInFromCm(183)) // 72.05 in carries into a whole foot
+        (140..210).forEach { cm -> val (f, i) = Units.ftInFromCm(cm); assertTrue(i in 0..11); assertTrue(kotlin.math.abs(Units.cmFromFtIn(f, i) - cm) <= 2) }
+        (4..6).forEach { f -> (0..11).forEach { i -> assertEquals(f to i, Units.ftInFromCm(Units.cmFromFtIn(f, i))) } }
+    }
+
+    @Test fun weightConversionsRoundTrip() {
+        assertEquals(78.0, Units.kgFromStLb(12, 4.0), 0.05)
+        (7..20).forEach { st -> (0..13).forEach { lb -> assertEquals(st to lb, Units.stLbFromKg(Units.kgFromStLb(st, lb.toDouble()))) } }
+        (100..300).forEach { lb -> assertEquals(lb, Units.lbFromKg(Units.kgFromLb(lb.toDouble()))) }
+        assertEquals("12 st 4 lb", Units.formatWeight(78.0, WeightUnit.ST_LB))
+        assertEquals("5′ 11″", Units.formatHeight(180, HeightUnit.FT_IN))
+    }
+
+    @Test fun unitDefaultsByCountry() {
+        assertEquals(HeightUnit.FT_IN to WeightUnit.ST_LB, Units.defaultsFor("ie"))
+        assertEquals(HeightUnit.FT_IN to WeightUnit.LB, Units.defaultsFor("US"))
+        assertEquals(HeightUnit.CM to WeightUnit.KG, Units.defaultsFor("FR"))
     }
 }

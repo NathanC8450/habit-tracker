@@ -1,5 +1,6 @@
 package com.nathancameron.habit.ui.game
 
+import com.nathancameron.habit.ui.theme.Accent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -177,12 +178,12 @@ private fun HabitRateRow(r: HabitRate) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("${r.habit.emoji} ${r.habit.name}", Modifier.weight(1f), fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text("${r.percent}%", fontWeight = FontWeight.Black, color = if (r.percent >= 80) Mint else if (r.percent >= 50) Sun else Coral)
+            Text("${r.percent}%", fontWeight = FontWeight.Black, color = if (r.percent >= 80) Accent.mint else if (r.percent >= 50) Accent.sun else Accent.coral)
         }
         LinearProgressIndicator(
             progress = { r.percent / 100f },
             modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-            color = if (r.percent >= 80) Mint else if (r.percent >= 50) Sun else Coral,
+            color = if (r.percent >= 80) Accent.mint else if (r.percent >= 50) Accent.sun else Accent.coral,
         )
         Text("${r.done} of ${r.expected}" + if (r.habit.isDaily) " days" else " (${r.habit.perWeek}× a week)", style = MaterialTheme.typography.labelSmall)
     }
@@ -195,12 +196,12 @@ private fun ExerciseCard(e: ExerciseInsight) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(e.exercise.name, Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                Text("Level ${e.currentLevel}/${e.exercise.maxLevel}", color = Violet, fontWeight = FontWeight.Black)
+                Text("Level ${e.currentLevel}/${e.exercise.maxLevel}", color = Accent.violet, fontWeight = FontWeight.Black)
             }
             LinearProgressIndicator(
                 progress = { e.currentLevel.toFloat() / e.exercise.maxLevel },
                 modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                color = Violet,
+                color = Accent.violet,
             )
             Text(e.exercise.level(e.currentLevel).name, style = MaterialTheme.typography.bodySmall)
             e.best?.let {
@@ -213,7 +214,7 @@ private fun ExerciseCard(e: ExerciseInsight) {
             if (e.changes.isNotEmpty()) {
                 Text(
                     e.changes.takeLast(4).joinToString("   ") { c -> "⬆ L${c.level} ${c.date.format(DayMonth)}" },
-                    style = MaterialTheme.typography.labelSmall, color = Mint, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelSmall, color = Accent.mint, fontWeight = FontWeight.Bold,
                 )
             }
         }
