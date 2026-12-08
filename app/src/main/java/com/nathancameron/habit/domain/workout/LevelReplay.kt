@@ -24,18 +24,27 @@ object LevelReplay {
 
     fun replay(entries: List<ReplayEntry>, baseline: Map<String, Int> = emptyMap()): Map<String, Int> {
         val levels = baseline.toMutableMap()
+        timeline(entries, baseline).forEach { levels[it.exerciseId] = it.level }
+        return levels
+    }
+
+    /** Every level change in date order, for the progress screen (and the source of [replay]). */
+    fun timeline(entries: List<ReplayEntry>, baseline: Map<String, Int> = emptyMap()): List<LevelChange> {
+        val changes = mutableListOf<LevelChange>()
         entries.sortedWith(compareBy<ReplayEntry>({ it.date }, { it.createdAt })).forEach { entry ->
             entry.results.forEach { result ->
                 val exercise = Program.exercises[result.exerciseId] ?: return@forEach
                 val counts = entry.kind != SessionKind.KEEPER || result.jointPain
                 if (!counts) return@forEach
                 when (val advice = ProgressionEngine.advise(exercise, result)) {
-                    is Advice.LevelUp -> levels[exercise.id] = advice.toLevel
-                    is Advice.LevelDown -> levels[exercise.id] = advice.toLevel
+                    is Advice.LevelUp -> changes += LevelChange(entry.date, exercise.id, advice.toLevel)
+                    is Advice.LevelDown -> changes += LevelChange(entry.date, exercise.id, advice.toLevel)
                     is Advice.Hold -> Unit
                 }
             }
         }
-        return levels
+        return changes
     }
 }
+
+data class LevelChange(val date: LocalDate, val exerciseId: String, val level: Int)

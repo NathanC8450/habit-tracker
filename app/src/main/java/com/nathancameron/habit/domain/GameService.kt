@@ -14,6 +14,8 @@ import com.nathancameron.habit.domain.game.Gamification
 import com.nathancameron.habit.domain.game.GuessResult
 import com.nathancameron.habit.domain.game.CheckOutcome
 import com.nathancameron.habit.domain.game.Habit
+import com.nathancameron.habit.domain.game.Insights
+import com.nathancameron.habit.domain.game.InsightsCalc
 import com.nathancameron.habit.domain.game.HabitProgress
 import com.nathancameron.habit.domain.game.HabitSuggestion
 import com.nathancameron.habit.domain.game.Onboarding
@@ -29,6 +31,7 @@ import com.nathancameron.habit.domain.game.Tier
 import com.nathancameron.habit.domain.game.Wallet
 import com.nathancameron.habit.domain.game.WordDay
 import com.nathancameron.habit.domain.game.WordGame
+import com.nathancameron.habit.domain.workout.ReplayEntry
 import com.nathancameron.habit.domain.workout.WeekRules
 import java.time.LocalDate
 import java.util.UUID
@@ -283,6 +286,46 @@ class GameService(
         val days = Freezes.daysToFreeze(activeDates(), frozen, date, freezeTokens())
         if (days.isNotEmpty()) game.setFlag(FLAG_FROZEN, Freezes.encode(frozen + days))
         return days
+    }
+
+    // ------------------------------------------------------------ progress & insights
+
+    suspend fun insights(date: LocalDate = today()): Insights {
+        val details = workout.sessionDetails()
+        val activities = workout.activities()
+        val ledger = game.ledger()
+        val checks = game.checks()
+        val habits = game.habits()
+        val words = game.wordDays()
+        val checkIns = game.checkIns()
+
+        val completed: Map<String, Set<LocalDate>> = habits.associate { h ->
+            h.id to checks.filter { it.habitId == h.id }.groupingBy { it.date }.eachCount()
+                .filterValues { it >= h.target }.keys
+        }
+        val scores = mutableMapOf<LocalDate, Int>()
+        fun bump(d: LocalDate, n: Int = 1) { scores[d] = (scores[d] ?: 0) + n }
+        activities.forEach { bump(it.date) }
+        completed.values.flatten().forEach { bump(it) }
+        words.filter { it.guesses.isNotEmpty() }.forEach { bump(it.date) }
+        checkIns.forEach { bump(it.date) }
+
+        val xpByDate = mutableMapOf<LocalDate, Int>()
+        details.forEach { xpByDate.merge(it.session.date, it.session.xp, Int::plus) }
+        activities.filter { it.type == ActivityType.DOG_WALK }.forEach { xpByDate.merge(it.date, ActivityType.DOG_WALK.baseXp, Int::plus) }
+        ledger.filter { it.xp > 0 }.forEach { xpByDate.merge(it.date, it.xp, Int::plus) }
+
+        val entries = details.map { d ->
+            ReplayEntry(d.session.date, d.session.createdAt, d.session.kind, d.exercises.map { it.toResult() })
+        }
+        return Insights(
+            dayScores = scores,
+            frozen = frozenDates(),
+            weeklyXp = InsightsCalc.weeklyXp(xpByDate, date),
+            habitRates = InsightsCalc.habitRates(habits, completed, date),
+            exercises = InsightsCalc.exerciseInsights(entries, startingLevels()),
+            moods = checkIns.sortedBy { it.date }.takeLast(14).map { it.date to it.mood },
+        )
     }
 
     // ------------------------------------------------------------ achievements & level-ups

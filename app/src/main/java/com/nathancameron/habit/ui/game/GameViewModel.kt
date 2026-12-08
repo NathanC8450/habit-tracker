@@ -14,6 +14,7 @@ import com.nathancameron.habit.domain.game.Achievements
 import com.nathancameron.habit.domain.game.Economy
 import com.nathancameron.habit.domain.game.GuessResult
 import com.nathancameron.habit.domain.game.Habit
+import com.nathancameron.habit.domain.game.Insights
 import com.nathancameron.habit.domain.game.HabitProgress
 import com.nathancameron.habit.domain.game.QuestProgress
 import com.nathancameron.habit.domain.game.Reward
@@ -86,6 +87,10 @@ class GameViewModel(
     ).conflate()
 
     val state: StateFlow<GameUiState?> = changes.mapLatest { build() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Progress-tab data; only computed while that tab is on screen. */
+    val insights: StateFlow<Insights?> = changes.mapLatest { game.insights() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private suspend fun build(): GameUiState {

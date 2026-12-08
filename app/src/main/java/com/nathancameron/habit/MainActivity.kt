@@ -36,6 +36,7 @@ import com.nathancameron.habit.ui.game.CelebrationHost
 import com.nathancameron.habit.ui.game.GameViewModel
 import com.nathancameron.habit.ui.game.MeScreen
 import com.nathancameron.habit.ui.game.PlayScreen
+import com.nathancameron.habit.ui.game.ProgressScreen
 import com.nathancameron.habit.ui.game.ShopScreen
 import com.nathancameron.habit.ui.game.TodayScreen
 import com.nathancameron.habit.ui.history.HistoryScreen
@@ -47,6 +48,7 @@ import com.nathancameron.habit.ui.theme.HabitTheme
 private enum class Tab(val emoji: String, val label: String) {
     TODAY("🏠", "Today"),
     PLAY("🎮", "Play"),
+    PROGRESS("📈", "Progress"),
     SHOP("🛍️", "Shop"),
     ME("🏆", "Me"),
 }
@@ -149,6 +151,7 @@ class MainActivity : ComponentActivity() {
                             when (tab) {
                                 Tab.TODAY -> TodayScreen(gameVm, c.workoutRepository, c.workoutService, onStart = startSession, onHistory = { route = HISTORY })
                                 Tab.PLAY -> PlayScreen(gameVm)
+                                Tab.PROGRESS -> ProgressScreen(gameVm)
                                 Tab.SHOP -> ShopScreen(gameVm)
                                 Tab.ME -> MeScreen(
                                     gameVm = gameVm,
