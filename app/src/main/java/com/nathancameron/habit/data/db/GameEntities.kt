@@ -1,5 +1,6 @@
 package com.nathancameron.habit.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Index
@@ -22,6 +23,10 @@ data class HabitEntity(
     val sortOrder: Int,
     val updatedAt: Long = now(),
     val deletedAt: Long? = null,
+    // v4: flexible habits. Defaults match MIGRATION_3_4's ALTER TABLE so Room's schema check passes.
+    @ColumnInfo(defaultValue = "7") val perWeek: Int = 7,
+    @ColumnInfo(defaultValue = "1") val target: Int = 1,
+    val reminderMinute: Int? = null,
 )
 
 @Entity(tableName = "habit_check", indices = [Index(value = ["habitId", "dateEpochDay"])])

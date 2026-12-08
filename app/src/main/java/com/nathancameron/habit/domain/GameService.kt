@@ -12,7 +12,9 @@ import com.nathancameron.habit.domain.game.Economy
 import com.nathancameron.habit.domain.game.Freezes
 import com.nathancameron.habit.domain.game.Gamification
 import com.nathancameron.habit.domain.game.GuessResult
+import com.nathancameron.habit.domain.game.CheckOutcome
 import com.nathancameron.habit.domain.game.Habit
+import com.nathancameron.habit.domain.game.HabitProgress
 import com.nathancameron.habit.domain.game.HabitSuggestion
 import com.nathancameron.habit.domain.game.Onboarding
 import com.nathancameron.habit.domain.game.Profile
@@ -27,6 +29,7 @@ import com.nathancameron.habit.domain.game.Tier
 import com.nathancameron.habit.domain.game.Wallet
 import com.nathancameron.habit.domain.game.WordDay
 import com.nathancameron.habit.domain.game.WordGame
+import com.nathancameron.habit.domain.workout.WeekRules
 import java.time.LocalDate
 import java.util.UUID
 
@@ -108,30 +111,74 @@ class GameService(
     suspend fun habits(): List<Habit> = game.habits()
     suspend fun rewards(): List<Reward> = game.rewards()
     suspend fun checkedHabitIds(date: LocalDate = today()): Set<String> =
-        game.checks().filter { it.date == date }.map { it.habitId }.toSet()
+        habitProgress(date).filter { it.doneToday }.map { it.habit.id }.toSet()
+
+    /** Count today, done today, and days done this week, for every habit. */
+    suspend fun habitProgress(date: LocalDate = today()): List<HabitProgress> {
+        val checks = game.checks()
+        val weekStart = WeekRules.weekStart(date)
+        return game.habits().map { h ->
+            val mine = checks.filter { it.habitId == h.id }
+            val perDay = mine.groupingBy { it.date }.eachCount()
+            val today = perDay[date] ?: 0
+            HabitProgress(
+                habit = h,
+                countToday = today,
+                doneToday = today >= h.target,
+                daysThisWeek = perDay.count { (d, n) -> n >= h.target && d >= weekStart && d <= date },
+            )
+        }
+    }
     suspend fun unlockTimes(): Map<String, Long> = game.unlockTimes()
 
     // ------------------------------------------------------------ habits
 
-    /** Returns the XP earned, or 0 if it was already ticked today. */
-    suspend fun checkHabit(habitId: String, date: LocalDate = today()): Int {
-        if (game.checks().any { it.habitId == habitId && it.date == date }) return 0
-        val habit = game.habits().firstOrNull { it.id == habitId } ?: return 0
-        val multiplier = Streaks.multiplier(activeDates(), date)
-        val xp = Streaks.habitXp(habit.tier, multiplier)
+    /**
+     * One tap. For a count habit (target > 1) each tap adds one; XP and coins pay once, on the tap
+     * that reaches the target. Taps past the target are ignored. Returns what happened.
+     */
+    suspend fun checkHabit(habitId: String, date: LocalDate = today()): CheckOutcome? {
+        val habit = game.habits().firstOrNull { it.id == habitId } ?: return null
+        val count = game.checks().count { it.habitId == habitId && it.date == date }
+        if (count >= habit.target) return CheckOutcome(0, count, habit.target, completed = true)
         val check = HabitCheck(id(), habitId, date)
+        val completes = count + 1 >= habit.target
+        if (!completes) {
+            game.checkHabit(check, null)
+            return CheckOutcome(0, count + 1, habit.target, completed = false)
+        }
+        val xp = Streaks.habitXp(habit.tier, Streaks.multiplier(activeDates(), date))
         game.checkHabit(check, LedgerEntry(id(), date, LedgerSource.HABIT, check.id, xp, habit.tier.coins, habit.name))
-        return xp
+        return CheckOutcome(xp, count + 1, habit.target, completed = true)
     }
 
+    /** Undo one tap. If it un-completes the day, the check that paid out is the one removed (refunding it). */
     suspend fun uncheckHabit(habitId: String, date: LocalDate = today()) {
-        game.checks().firstOrNull { it.habitId == habitId && it.date == date }?.let { game.uncheckHabit(it.id) }
+        val todays = game.checks().filter { it.habitId == habitId && it.date == date }
+        if (todays.isEmpty()) return
+        val paid = game.ledger().filter { it.source == LedgerSource.HABIT }.mapNotNull { it.sourceId }.toSet()
+        val victim = todays.firstOrNull { it.id in paid } ?: todays.last()
+        game.uncheckHabit(victim.id)
     }
 
-    suspend fun saveHabit(id: String?, name: String, emoji: String, tier: Tier) {
+    suspend fun saveHabit(
+        id: String?,
+        name: String,
+        emoji: String,
+        tier: Tier,
+        perWeek: Int = 7,
+        target: Int = 1,
+        reminderMinute: Int? = null,
+    ) {
         val existing = game.habits()
         val order = existing.firstOrNull { it.id == id }?.sortOrder ?: ((existing.maxOfOrNull { it.sortOrder } ?: -1) + 1)
-        game.upsertHabit(Habit(id ?: id(), name.trim(), emoji.ifBlank { "✅" }, tier, order))
+        game.upsertHabit(
+            Habit(
+                id = id ?: id(), name = name.trim(), emoji = emoji.ifBlank { "✅" }, tier = tier, sortOrder = order,
+                perWeek = perWeek.coerceIn(1, 7), target = target.coerceIn(1, 50),
+                reminderMinute = reminderMinute?.let { Math.floorMod(it, 24 * 60) },
+            )
+        )
     }
 
     suspend fun deleteHabit(habitId: String) = game.deleteHabit(habitId)
@@ -139,12 +186,11 @@ class GameService(
     // ------------------------------------------------------------ quests & chest
 
     suspend fun dayFacts(date: LocalDate = today()): DayFacts {
-        val habits = game.habits().associateBy { it.id }
-        val checks = game.checks().filter { it.date == date }
+        val done = habitProgress(date).filter { it.doneToday }
         val activities = workout.activities().filter { it.date == date }
         return DayFacts(
-            habitsChecked = checks.size,
-            heavyChecked = checks.count { habits[it.habitId]?.tier == Tier.HEAVY },
+            habitsChecked = done.size,
+            heavyChecked = done.count { it.habit.tier == Tier.HEAVY },
             trained = activities.any { it.type != ActivityType.DOG_WALK },
             walked = activities.any { it.type == ActivityType.DOG_WALK },
             wordPlayed = game.wordDays().any { it.date == date && it.finished },
@@ -254,8 +300,11 @@ class GameService(
             mains = activities.count { it.type == ActivityType.MAIN_SESSION },
             keepers = activities.count { it.type == ActivityType.KEEPER },
             walks = activities.count { it.type == ActivityType.DOG_WALK },
-            habitChecks = checks.size,
-            heavyChecks = checks.count { habits[it.habitId]?.tier == Tier.HEAVY },
+            // Completions are the checks that paid out (count habits take several taps per completion).
+            habitChecks = ledger.count { it.source == LedgerSource.HABIT },
+            heavyChecks = ledger.filter { it.source == LedgerSource.HABIT }.count { e ->
+                habits[checks.firstOrNull { it.id == e.sourceId }?.habitId]?.tier == Tier.HEAVY
+            },
             wordsSolved = words.count { it.solved },
             bestWordGuesses = words.filter { it.solved }.minOfOrNull { it.guesses.size },
             checkins = game.checkIns().size,

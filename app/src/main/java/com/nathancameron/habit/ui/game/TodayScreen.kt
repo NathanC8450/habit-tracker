@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -117,6 +118,7 @@ fun TodayScreen(
                 editMode = editMode,
                 onToggleEdit = { editMode = !editMode },
                 onTap = { row -> if (editMode) editing = row else gameVm.toggleHabit(row) },
+                onUndo = gameVm::undoHabit,
                 onAdd = { adding = true },
             )
         }
@@ -129,79 +131,19 @@ fun TodayScreen(
 
     editing?.let { row ->
         HabitDialog(
-            initialName = row.habit.name, initialEmoji = row.habit.emoji, initialTier = row.habit.tier,
-            onSave = { n, e, t -> gameVm.saveHabit(row.habit.id, n, e, t); editing = null },
+            initial = row.habit,
+            onSave = { n, e, t, w, c, r -> gameVm.saveHabit(row.habit.id, n, e, t, w, c, r); editing = null },
             onDelete = { gameVm.deleteHabit(row.habit.id); editing = null },
             onDismiss = { editing = null },
         )
     }
     if (adding) {
         HabitDialog(
-            initialName = "", initialEmoji = "", initialTier = Tier.LIGHT,
-            onSave = { n, e, t -> gameVm.saveHabit(null, n, e, t); adding = false },
+            initial = null,
+            onSave = { n, e, t, w, c, r -> gameVm.saveHabit(null, n, e, t, w, c, r); adding = false },
             onDelete = null,
             onDismiss = { adding = false },
         )
-    }
-}
-
-@Composable
-fun PlayerHeader(g: GameUiState) {
-    val level = g.wallet.level
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Level ${level.level}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-            Spacer(Modifier.weight(1f))
-            StatPill("🔥 ${g.streak}" + if (g.freezeTokens > 0) "  🧊${g.freezeTokens}" else "", Coral)
-            Spacer(Modifier.width(6.dp))
-            StatPill("🪙 ${g.wallet.coins}", Sun)
-        }
-        Spacer(Modifier.height(6.dp))
-        LinearProgressIndicator(
-            progress = { level.xpIntoLevel.toFloat() / level.xpForNextLevel },
-            modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)),
-            color = Violet,
-        )
-        Text(
-            "${level.xpIntoLevel} / ${level.xpForNextLevel} XP to level ${level.level + 1}",
-            style = MaterialTheme.typography.bodySmall,
-        )
-    }
-}
-
-@Composable
-private fun QuestsCard(g: GameUiState, onClaim: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Daily quests", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-            g.quests.forEach { q ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (q.done) "✅" else "⬜", fontSize = 18.sp)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        q.quest.title,
-                        modifier = Modifier.weight(1f),
-                        textDecoration = if (q.done) TextDecoration.LineThrough else null,
-                    )
-                    if (q.quest.target > 1) Text("${q.progress}/${q.quest.target}", fontWeight = FontWeight.Bold)
-                }
-            }
-            when {
-                g.chestClaimed -> Text("🎁 Chest opened. New quests tomorrow!", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                g.allQuestsDone -> Button(
-                    onClick = onClaim,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Coral),
-                ) { Text("🎁 Open chest  (+${Economy.CHEST_XP} XP, +${Economy.CHEST_COINS} 🪙)", fontWeight = FontWeight.Bold) }
-                else -> Text(
-                    "🔒 Finish all 3 to open today's chest",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        }
     }
 }
 
@@ -211,8 +153,11 @@ private fun HabitsCard(
     editMode: Boolean,
     onToggleEdit: () -> Unit,
     onTap: (HabitRow) -> Unit,
+    onUndo: (HabitRow) -> Unit,
     onAdd: () -> Unit,
 ) {
+    // Daily habits first; "N a week" habits whose week is already done sink to the bottom.
+    val ordered = rows.sortedBy { if (it.progress.weekGoalMet && !it.checkedToday) 1 else 0 }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -221,14 +166,16 @@ private fun HabitsCard(
                 TextButton(onClick = onToggleEdit) { Text(if (editMode) "Done" else "Edit") }
             }
             if (rows.isEmpty()) Text("No habits yet. Add one below.", style = MaterialTheme.typography.bodySmall)
-            rows.forEach { row -> HabitRowView(row, editMode) { onTap(row) } }
+            ordered.forEach { row -> HabitRowView(row, editMode, onTap = { onTap(row) }, onUndo = { onUndo(row) }) }
             TextButton(onClick = onAdd) { Text("+ Add habit") }
         }
     }
 }
 
 @Composable
-private fun HabitRowView(row: HabitRow, editMode: Boolean, onTap: () -> Unit) {
+private fun HabitRowView(row: HabitRow, editMode: Boolean, onTap: () -> Unit, onUndo: () -> Unit) {
+    val p = row.progress
+    val h = row.habit
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -237,20 +184,40 @@ private fun HabitRowView(row: HabitRow, editMode: Boolean, onTap: () -> Unit) {
             .padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(row.habit.emoji, fontSize = 22.sp)
+        Text(h.emoji, fontSize = 22.sp)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                row.habit.name,
+                h.name,
                 fontWeight = FontWeight.SemiBold,
                 textDecoration = if (row.checkedToday) TextDecoration.LineThrough else null,
             )
-            TierLabel(row.habit.tier)
+            TierLabel(h.tier)
+            val details = buildList {
+                if (!h.isDaily) add(if (p.weekGoalMet) "✓ ${p.daysThisWeek}/${h.perWeek} this week, goal met" else "${p.daysThisWeek}/${h.perWeek} this week")
+                h.reminderMinute?.let { add("⏰ " + formatMinute(it)) }
+            }
+            if (details.isNotEmpty()) Text(details.joinToString("  ·  "), style = MaterialTheme.typography.labelSmall)
         }
-        if (editMode) {
-            Text("✏️", fontSize = 20.sp)
-        } else {
-            Box(
+        when {
+            editMode -> Text("✏️", fontSize = 20.sp)
+            h.target > 1 -> {
+                if (p.countToday > 0) TextButton(onClick = onUndo) { Text("−", fontWeight = FontWeight.Black) }
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(if (row.checkedToday) Mint else MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "${p.countToday}/${h.target}",
+                        fontWeight = FontWeight.Black,
+                        color = if (row.checkedToday) Color.White else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            else -> Box(
                 Modifier
                     .size(30.dp)
                     .clip(CircleShape)
@@ -260,6 +227,8 @@ private fun HabitRowView(row: HabitRow, editMode: Boolean, onTap: () -> Unit) {
         }
     }
 }
+
+fun formatMinute(minute: Int): String = "%02d:%02d".format(minute / 60, minute % 60)
 
 @Composable
 fun TierLabel(tier: Tier) {
@@ -278,21 +247,25 @@ fun TierLabel(tier: Tier) {
 
 @Composable
 private fun HabitDialog(
-    initialName: String,
-    initialEmoji: String,
-    initialTier: Tier,
-    onSave: (String, String, Tier) -> Unit,
+    initial: com.nathancameron.habit.domain.game.Habit?,
+    onSave: (name: String, emoji: String, tier: Tier, perWeek: Int, target: Int, reminderMinute: Int?) -> Unit,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
-    var name by remember { mutableStateOf(initialName) }
-    var emoji by remember { mutableStateOf(initialEmoji) }
-    var tier by remember { mutableStateOf(initialTier) }
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var emoji by remember { mutableStateOf(initial?.emoji ?: "") }
+    var tier by remember { mutableStateOf(initial?.tier ?: Tier.LIGHT) }
+    var perWeek by remember { mutableStateOf(initial?.perWeek ?: 7) }
+    var target by remember { mutableStateOf(initial?.target ?: 1) }
+    var reminder by remember { mutableStateOf(initial?.reminderMinute) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (onDelete == null) "New habit" else "Edit habit") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Habit") }, singleLine = true)
                 OutlinedTextField(value = emoji, onValueChange = { emoji = it.take(4) }, label = { Text("Emoji") }, singleLine = true)
                 Text("How hard is this for you?", style = MaterialTheme.typography.labelLarge)
@@ -302,14 +275,44 @@ private fun HabitDialog(
                     }
                 }
                 TierLabel(tier)
+                Stepper("How often", if (perWeek >= 7) "Every day" else "$perWeek days a week",
+                    onMinus = { perWeek = (perWeek - 1).coerceAtLeast(1) }, onPlus = { perWeek = (perWeek + 1).coerceAtMost(7) })
+                Stepper("Times per day", if (target == 1) "Once" else "$target times (tap each one)",
+                    onMinus = { target = (target - 1).coerceAtLeast(1) }, onPlus = { target = (target + 1).coerceAtMost(20) })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Reminder", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(
+                        checked = reminder != null,
+                        onCheckedChange = { on -> reminder = if (on) 20 * 60 else null },
+                    )
+                }
+                reminder?.let { r ->
+                    Stepper("Remind me at", formatMinute(r),
+                        onMinus = { reminder = Math.floorMod(r - 15, 24 * 60) }, onPlus = { reminder = Math.floorMod(r + 15, 24 * 60) })
+                    Text("Only if it's not done yet (or, for weekly habits, if the week's goal isn't met).", style = MaterialTheme.typography.labelSmall)
+                }
                 if (onDelete != null) {
                     TextButton(onClick = onDelete) { Text("Delete habit", color = Coral) }
                 }
             }
         },
-        confirmButton = { Button(onClick = { onSave(name, emoji, tier) }, enabled = name.isNotBlank()) { Text("Save") } },
+        confirmButton = {
+            Button(onClick = { onSave(name, emoji, tier, perWeek, target, reminder) }, enabled = name.isNotBlank()) { Text("Save") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+@Composable
+private fun Stepper(label: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.FilledTonalButton(onClick = onMinus) { Text("−") }
+            Text(value, Modifier.weight(1f).padding(horizontal = 8.dp), fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            androidx.compose.material3.FilledTonalButton(onClick = onPlus) { Text("+") }
+        }
+    }
 }
 
 @Composable

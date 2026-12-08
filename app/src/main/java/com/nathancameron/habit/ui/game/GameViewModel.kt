@@ -14,6 +14,7 @@ import com.nathancameron.habit.domain.game.Achievements
 import com.nathancameron.habit.domain.game.Economy
 import com.nathancameron.habit.domain.game.GuessResult
 import com.nathancameron.habit.domain.game.Habit
+import com.nathancameron.habit.domain.game.HabitProgress
 import com.nathancameron.habit.domain.game.QuestProgress
 import com.nathancameron.habit.domain.game.Reward
 import com.nathancameron.habit.domain.game.Stats
@@ -33,7 +34,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-data class HabitRow(val habit: Habit, val checkedToday: Boolean)
+data class HabitRow(val progress: HabitProgress) {
+    val habit: Habit get() = progress.habit
+    val checkedToday: Boolean get() = progress.doneToday
+}
 
 data class AchievementRow(val achievement: Achievement, val unlockedAt: Long?)
 
@@ -57,6 +61,8 @@ data class GameUiState(
 /** One shared ViewModel for all the game tabs (Today, Play, Shop, Me). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class GameViewModel(
+    /** Called after habits change, so per-habit reminders get rescheduled. */
+    private val onHabitsChanged: suspend () -> Unit,
     gameRepo: GameRepository,
     workoutRepo: WorkoutRepository,
     private val game: GameService,
@@ -84,7 +90,6 @@ class GameViewModel(
 
     private suspend fun build(): GameUiState {
         val today = game.currentDate()
-        val checkedToday = game.checkedHabitIds(today)
         val unlocked = game.unlockTimes()
         return GameUiState(
             today = today,
@@ -93,7 +98,7 @@ class GameViewModel(
             freezeTokens = game.freezeTokens(),
             quests = game.quests(today),
             chestClaimed = game.chestClaimed(today),
-            habits = game.habits().map { HabitRow(it, it.id in checkedToday) },
+            habits = game.habitProgress(today).map(::HabitRow),
             rewards = game.rewards(),
             word = game.wordDay(today),
             checkIn = game.checkIn(today),
@@ -141,20 +146,33 @@ class GameViewModel(
 
     // ---- habits
 
+    /** Tap: a yes/no habit toggles; a count habit adds one (use [undoHabit] to take one back). */
     fun toggleHabit(row: HabitRow) = viewModelScope.launch {
-        if (row.checkedToday) {
+        if (row.habit.target == 1 && row.checkedToday) {
             game.uncheckHabit(row.habit.id)
-        } else {
-            val xp = game.checkHabit(row.habit.id)
-            if (xp > 0) afterAction("${row.habit.emoji} +$xp XP  +${row.habit.tier.coins} 🪙")
+            return@launch
+        }
+        val r = game.checkHabit(row.habit.id) ?: return@launch
+        when {
+            r.xp > 0 -> afterAction("${row.habit.emoji} +${r.xp} XP  +${row.habit.tier.coins} 🪙")
+            !r.completed -> celebrations.emit(Celebration.Toast("${row.habit.emoji} ${r.count}/${r.target}"))
         }
     }
 
-    fun saveHabit(id: String?, name: String, emoji: String, tier: Tier) = viewModelScope.launch {
-        if (name.isNotBlank()) game.saveHabit(id, name, emoji, tier)
-    }
+    fun undoHabit(row: HabitRow) = viewModelScope.launch { game.uncheckHabit(row.habit.id) }
 
-    fun deleteHabit(id: String) = viewModelScope.launch { game.deleteHabit(id) }
+    fun saveHabit(id: String?, name: String, emoji: String, tier: Tier, perWeek: Int, target: Int, reminderMinute: Int?) =
+        viewModelScope.launch {
+            if (name.isNotBlank()) {
+                game.saveHabit(id, name, emoji, tier, perWeek, target, reminderMinute)
+                onHabitsChanged()
+            }
+        }
+
+    fun deleteHabit(id: String) = viewModelScope.launch {
+        game.deleteHabit(id)
+        onHabitsChanged()
+    }
 
     // ---- chest
 

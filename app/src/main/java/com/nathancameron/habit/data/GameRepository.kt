@@ -34,8 +34,8 @@ interface GameRepository {
 
     suspend fun upsertHabit(habit: Habit)
     suspend fun deleteHabit(habitId: String)
-    /** Check + its ledger entry, atomically. */
-    suspend fun checkHabit(check: HabitCheck, entry: LedgerEntry)
+    /** Check + its ledger entry (null for a tap that doesn't complete a count habit), atomically. */
+    suspend fun checkHabit(check: HabitCheck, entry: LedgerEntry?)
     /** Soft-deletes the check and the ledger entry that paid for it. */
     suspend fun uncheckHabit(checkId: String)
 

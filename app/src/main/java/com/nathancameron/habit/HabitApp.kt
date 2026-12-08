@@ -11,6 +11,7 @@ import com.nathancameron.habit.data.db.AppDatabase
 import com.nathancameron.habit.domain.GameService
 import com.nathancameron.habit.domain.WorkoutService
 import com.nathancameron.habit.ui.game.Celebrations
+import com.nathancameron.habit.reminders.HabitReminders
 import com.nathancameron.habit.reminders.ReminderScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +41,7 @@ class HabitApp : Application() {
         container = AppContainer(this)
         container.appScope.launch {
             ReminderScheduler.schedule(this@HabitApp, container.settingsRepository.reminderTime(), replace = false)
+            HabitReminders.sync(this@HabitApp, container.gameService.habits())
         }
     }
 }

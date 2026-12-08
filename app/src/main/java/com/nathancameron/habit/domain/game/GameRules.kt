@@ -15,7 +15,38 @@ enum class Tier(val label: String, val xp: Int, val coins: Int) {
     HEAVY("Heavy", 50, 20),
 }
 
-data class Habit(val id: String, val name: String, val emoji: String, val tier: Tier, val sortOrder: Int)
+data class Habit(
+    val id: String,
+    val name: String,
+    val emoji: String,
+    val tier: Tier,
+    val sortOrder: Int,
+    /** 7 = every day; fewer = "N days a week" (rest days never look missed). */
+    val perWeek: Int = 7,
+    /** Taps needed for the day to count, e.g. 8 glasses of water. XP pays once, on completion. */
+    val target: Int = 1,
+    /** Optional reminder, minutes after midnight (e.g. 1200 = 20:00). */
+    val reminderMinute: Int? = null,
+) {
+    val isDaily: Boolean get() = perWeek >= 7
+    val scheduleLabel: String get() = buildString {
+        append(if (isDaily) "Daily" else "${perWeek}× a week")
+        if (target > 1) append(" · $target× a day")
+    }
+}
+
+/** One habit's state for a given day. */
+data class HabitProgress(
+    val habit: Habit,
+    val countToday: Int,
+    val doneToday: Boolean,
+    /** Days completed this week (Mon–Sun), for "N days a week" habits. */
+    val daysThisWeek: Int,
+) {
+    val weekGoalMet: Boolean get() = !habit.isDaily && daysThisWeek >= habit.perWeek
+}
+
+data class CheckOutcome(val xp: Int, val count: Int, val target: Int, val completed: Boolean)
 
 data class Reward(val id: String, val name: String, val emoji: String, val cost: Int)
 

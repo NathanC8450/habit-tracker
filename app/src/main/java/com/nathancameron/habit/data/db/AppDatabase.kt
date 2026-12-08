@@ -74,6 +74,15 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+/** v3 → v4: flexible habits (N days a week, count targets, per-habit reminders). */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `habit` ADD COLUMN `perWeek` INTEGER NOT NULL DEFAULT 7")
+        db.execSQL("ALTER TABLE `habit` ADD COLUMN `target` INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE `habit` ADD COLUMN `reminderMinute` INTEGER")
+    }
+}
+
 @Database(
     entities = [
         SessionLogEntity::class,
@@ -91,7 +100,7 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         AchievementUnlockEntity::class,
         KvEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -103,7 +112,7 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "habit.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }

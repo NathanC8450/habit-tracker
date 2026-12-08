@@ -10,6 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.nathancameron.habit.data.db.AppDatabase
 import com.nathancameron.habit.data.db.MIGRATION_1_2
 import com.nathancameron.habit.data.db.MIGRATION_2_3
+import com.nathancameron.habit.data.db.MIGRATION_3_4
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,9 +42,10 @@ class MigrationSchemaTest {
     private fun roomDb(): SupportSQLiteDatabase =
         Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build().openHelper.writableDatabase
 
-    @Test fun migration2to3CreatesExactlyWhatRoomExpects() {
+    @Test fun migrations2to4CreateExactlyWhatRoomExpects() {
         val migrated = blankDb()
         MIGRATION_2_3.migrate(migrated)
+        MIGRATION_3_4.migrate(migrated)
         val expected = roomDb()
         listOf("habit", "habit_check", "ledger", "reward", "word_day", "check_in", "achievement_unlock", "kv").forEach { table ->
             assertEquals(table, TableInfo.read(expected, table), TableInfo.read(migrated, table))
@@ -63,6 +65,19 @@ class MigrationSchemaTest {
         val expected = roomDb()
         listOf("settings", "session_log").forEach { table ->
             assertEquals(table, TableInfo.read(expected, table), TableInfo.read(migrated, table))
+        }
+    }
+
+    @Test fun migration3to4KeepsExistingHabitsWithDefaults() {
+        val db = blankDb()
+        MIGRATION_2_3.migrate(db)
+        db.execSQL("INSERT INTO habit (id, name, emoji, tier, sortOrder, updatedAt) VALUES ('h1', 'Teeth', 'x', 'LIGHT', 0, 0)")
+        MIGRATION_3_4.migrate(db)
+        db.query("SELECT perWeek, target, reminderMinute FROM habit WHERE id = 'h1'").use { c ->
+            c.moveToFirst()
+            assertEquals(7, c.getInt(0))
+            assertEquals(1, c.getInt(1))
+            assertEquals(true, c.isNull(2))
         }
     }
 }

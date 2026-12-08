@@ -31,6 +31,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.nathancameron.habit.domain.game.Profile
+import com.nathancameron.habit.reminders.HabitReminders
 import com.nathancameron.habit.ui.game.CelebrationHost
 import com.nathancameron.habit.ui.game.GameViewModel
 import com.nathancameron.habit.ui.game.MeScreen
@@ -72,7 +73,13 @@ class MainActivity : ComponentActivity() {
             HabitTheme {
                 val gameVm: GameViewModel = viewModel(
                     factory = viewModelFactory {
-                        initializer { GameViewModel(c.gameRepository, c.workoutRepository, c.gameService, c.celebrations) }
+                        initializer {
+                            GameViewModel(
+                                onHabitsChanged = { HabitReminders.sync(applicationContext, c.gameService.habits()) },
+                                gameRepo = c.gameRepository, workoutRepo = c.workoutRepository,
+                                game = c.gameService, celebrations = c.celebrations,
+                            )
+                        }
                     },
                 )
                 var route by rememberSaveable { mutableStateOf<String?>(null) } // null = still checking setup

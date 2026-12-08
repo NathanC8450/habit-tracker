@@ -43,14 +43,19 @@ class LocalGameRepository(private val db: AppDatabase) : GameRepository {
     override suspend fun unlockTimes() = dao.unlocks().associate { it.achievementId to it.unlockedAt }
 
     override suspend fun upsertHabit(habit: Habit) =
-        dao.upsertHabit(HabitEntity(habit.id, habit.name, habit.emoji, habit.tier.name, habit.sortOrder))
+        dao.upsertHabit(
+            HabitEntity(
+                id = habit.id, name = habit.name, emoji = habit.emoji, tier = habit.tier.name, sortOrder = habit.sortOrder,
+                perWeek = habit.perWeek, target = habit.target, reminderMinute = habit.reminderMinute,
+            )
+        )
 
     override suspend fun deleteHabit(habitId: String) = dao.deleteHabit(habitId, now())
 
-    override suspend fun checkHabit(check: HabitCheck, entry: LedgerEntry) {
+    override suspend fun checkHabit(check: HabitCheck, entry: LedgerEntry?) {
         db.withTransaction {
             dao.insertCheck(HabitCheckEntity(check.id, check.habitId, check.date.toEpochDay()))
-            dao.insertLedger(listOf(entry.toEntity()))
+            entry?.let { dao.insertLedger(listOf(it.toEntity())) }
         }
     }
 
@@ -96,7 +101,7 @@ class LocalGameRepository(private val db: AppDatabase) : GameRepository {
     // ---- mapping
 
     private fun HabitEntity.toDomain() =
-        Habit(id, name, emoji, runCatching { Tier.valueOf(tier) }.getOrDefault(Tier.LIGHT), sortOrder)
+        Habit(id, name, emoji, runCatching { Tier.valueOf(tier) }.getOrDefault(Tier.LIGHT), sortOrder, perWeek, target, reminderMinute)
 
     private fun HabitCheckEntity.toDomain() = HabitCheck(id, habitId, LocalDate.ofEpochDay(dateEpochDay))
 

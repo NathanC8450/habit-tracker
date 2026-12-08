@@ -55,7 +55,7 @@ class FakeGameRepo : GameRepository {
 
     override suspend fun upsertHabit(habit: Habit) { habits[habit.id] = habit }
     override suspend fun deleteHabit(habitId: String) { habits.remove(habitId) }
-    override suspend fun checkHabit(check: HabitCheck, entry: LedgerEntry) { checks += check; ledger += entry }
+    override suspend fun checkHabit(check: HabitCheck, entry: LedgerEntry?) { checks += check; entry?.let { ledger += it } }
     override suspend fun uncheckHabit(checkId: String) {
         checks.removeAll { it.id == checkId }
         ledger.removeAll { it.source == LedgerSource.HABIT && it.sourceId == checkId }
@@ -93,8 +93,8 @@ class GameServiceTest {
 
     @Test fun checkingPaysByTierOncePerDayAndUndoRefunds() = runBlocking {
         val heavy = seeded().first { it.tier == Tier.HEAVY }
-        assertEquals(50, game.checkHabit(heavy.id))
-        assertEquals(0, game.checkHabit(heavy.id))
+        assertEquals(50, game.checkHabit(heavy.id)!!.xp)
+        assertEquals(0, game.checkHabit(heavy.id)!!.xp)
         assertEquals(50, game.wallet().totalXp)
         assertEquals(Tier.HEAVY.coins, game.wallet().coins)
         game.uncheckHabit(heavy.id)
@@ -105,7 +105,7 @@ class GameServiceTest {
         val light = seeded().first { it.tier == Tier.LIGHT }
         game.checkHabit(light.id)
         date = mon.plusDays(4)
-        assertEquals(20, game.checkHabit(light.id))
+        assertEquals(20, game.checkHabit(light.id)!!.xp)
     }
 
     @Test fun workoutsCountInWalletAndQuests() = runBlocking {
