@@ -38,7 +38,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nathancameron.habit.domain.game.Freezes
 import com.nathancameron.habit.domain.game.Reward
+import androidx.compose.material3.CardDefaults
 import com.nathancameron.habit.ui.theme.Coral
 import com.nathancameron.habit.ui.theme.Sun
 
@@ -67,6 +69,7 @@ fun ShopScreen(gameVm: GameViewModel) {
                 Text("🪙 ${g.wallet.coins}", fontSize = 34.sp, fontWeight = FontWeight.Black, color = Sun)
             }
         }
+        item { FreezeCard(g.freezeTokens, g.wallet.coins, gameVm::buyFreeze) }
         items(g.rewards, key = { it.id }) { reward ->
             RewardCard(reward, g.wallet.coins, onRedeem = { confirm = reward }, onEdit = { editing = reward })
         }
@@ -164,4 +167,34 @@ private fun RewardDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+@Composable
+private fun FreezeCard(held: Int, coins: Int, onBuy: () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFFDDF1FF)),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("🧊", fontSize = 28.sp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Streak freeze", fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color(0xFF0B3B5C))
+                    Text(
+                        "Used automatically on a day you miss. Holding $held/${Freezes.MAX_HELD}.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = androidx.compose.ui.graphics.Color(0xFF0B3B5C),
+                    )
+                }
+            }
+            Button(
+                onClick = onBuy,
+                enabled = held < Freezes.MAX_HELD && coins >= Freezes.PRICE,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (held >= Freezes.MAX_HELD) "Fully stocked" else "Buy for ${Freezes.PRICE} 🪙", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
 }

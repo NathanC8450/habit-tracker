@@ -152,7 +152,7 @@ fun PlayerHeader(g: GameUiState) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Level ${level.level}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
             Spacer(Modifier.weight(1f))
-            StatPill("🔥 ${g.streak}", Coral)
+            StatPill("🔥 ${g.streak}" + if (g.freezeTokens > 0) "  🧊${g.freezeTokens}" else "", Coral)
             Spacer(Modifier.width(6.dp))
             StatPill("🪙 ${g.wallet.coins}", Sun)
         }

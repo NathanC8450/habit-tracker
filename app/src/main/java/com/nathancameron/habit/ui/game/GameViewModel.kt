@@ -6,7 +6,9 @@ import com.nathancameron.habit.data.CheckIn
 import com.nathancameron.habit.data.GameRepository
 import com.nathancameron.habit.data.WorkoutRepository
 import com.nathancameron.habit.domain.GameService
+import com.nathancameron.habit.domain.FreezeResult
 import com.nathancameron.habit.domain.RedeemResult
+import com.nathancameron.habit.domain.game.Freezes
 import com.nathancameron.habit.domain.game.Achievement
 import com.nathancameron.habit.domain.game.Achievements
 import com.nathancameron.habit.domain.game.Economy
@@ -39,6 +41,7 @@ data class GameUiState(
     val today: LocalDate,
     val wallet: Wallet,
     val streak: Int,
+    val freezeTokens: Int,
     val quests: List<QuestProgress>,
     val chestClaimed: Boolean,
     val habits: List<HabitRow>,
@@ -86,7 +89,8 @@ class GameViewModel(
         return GameUiState(
             today = today,
             wallet = game.wallet(),
-            streak = Streaks.current(game.activeDates(), today),
+            streak = game.currentStreak(today),
+            freezeTokens = game.freezeTokens(),
             quests = game.quests(today),
             chestClaimed = game.chestClaimed(today),
             habits = game.habits().map { HabitRow(it, it.id in checkedToday) },
@@ -101,13 +105,33 @@ class GameViewModel(
     init {
         viewModelScope.launch {
             game.ensureSeeded()
+            useFreezes()
             celebrations.check()
+        }
+    }
+
+    private suspend fun useFreezes() {
+        val saved = game.applyFreezes()
+        if (saved.isNotEmpty()) {
+            val days = saved.joinToString { it.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()) }
+            celebrations.emit(Celebration.Toast("🧊 Streak freeze covered $days. Your streak is safe!"))
+        }
+    }
+
+    fun buyFreeze() = viewModelScope.launch {
+        when (val r = game.buyFreeze()) {
+            is FreezeResult.Bought -> afterAction("🧊 Freeze ready (${r.held}/${Freezes.MAX_HELD}). A missed day won't break your streak.")
+            is FreezeResult.NotEnough -> celebrations.emit(Celebration.Toast("${r.short} more 🪙 for a freeze"))
+            FreezeResult.AtMax -> celebrations.emit(Celebration.Toast("You're holding the max of ${Freezes.MAX_HELD} freezes"))
         }
     }
 
     fun refresh() {
         date.value = game.currentDate()
-        viewModelScope.launch { celebrations.check() }
+        viewModelScope.launch {
+            useFreezes()
+            celebrations.check()
+        }
     }
 
     private fun afterAction(toast: String? = null) = viewModelScope.launch {

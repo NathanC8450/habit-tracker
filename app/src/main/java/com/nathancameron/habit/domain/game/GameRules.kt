@@ -20,7 +20,7 @@ data class Habit(val id: String, val name: String, val emoji: String, val tier: 
 data class Reward(val id: String, val name: String, val emoji: String, val cost: Int)
 
 /** Where a ledger entry came from. Workout XP lives on the session/walk rows themselves. */
-enum class LedgerSource { HABIT, CHEST, WORD, CHECKIN, ACHIEVEMENT, REWARD }
+enum class LedgerSource { HABIT, CHEST, WORD, CHECKIN, ACHIEVEMENT, REWARD, FREEZE }
 
 data class LedgerEntry(
     val id: String,
@@ -59,24 +59,28 @@ object Economy {
  */
 object Streaks {
 
-    fun current(activeDates: Set<LocalDate>, today: LocalDate): Int {
+    /**
+     * Frozen days (streak freezes) keep a run unbroken but don't add to its length, like Duolingo.
+     */
+    fun current(activeDates: Set<LocalDate>, today: LocalDate, frozen: Set<LocalDate> = emptySet()): Int {
         var cursor = if (today in activeDates) today else today.minusDays(1)
         var n = 0
-        while (cursor in activeDates) {
-            n++
+        while (cursor in activeDates || cursor in frozen) {
+            if (cursor in activeDates) n++
             cursor = cursor.minusDays(1)
         }
         return n
     }
 
-    fun longest(activeDates: Set<LocalDate>): Int {
+    fun longest(activeDates: Set<LocalDate>, frozen: Set<LocalDate> = emptySet()): Int {
+        val linked = activeDates + frozen
         var best = 0
-        for (d in activeDates) {
-            if (d.minusDays(1) in activeDates) continue // only start counting at the beginning of a run
+        for (d in linked) {
+            if (d.minusDays(1) in linked) continue // only start counting at the beginning of a run
             var n = 0
             var c = d
-            while (c in activeDates) {
-                n++
+            while (c in linked) {
+                if (c in activeDates) n++
                 c = c.plusDays(1)
             }
             best = maxOf(best, n)
@@ -102,6 +106,41 @@ object Streaks {
     }
 
     fun habitXp(tier: Tier, multiplier: Double): Int = (tier.xp * multiplier).roundToInt()
+}
+
+// ---------------------------------------------------------------- streak freezes
+
+/**
+ * Streak freezes: bought with coins, held (max 2), and spent automatically on days you miss, so one
+ * bad day (illness, travel) doesn't wipe a long streak.
+ */
+object Freezes {
+    const val PRICE = 100
+    const val MAX_HELD = 2
+
+    /**
+     * Which missed days to freeze now. Looks at the run of missed days just before today (today isn't
+     * over yet). Freezes them only if there was a streak before the gap and there are enough tokens
+     * to cover all of it; partially covering a gap wouldn't save anything.
+     */
+    fun daysToFreeze(activeDates: Set<LocalDate>, frozen: Set<LocalDate>, today: LocalDate, tokens: Int): List<LocalDate> {
+        if (tokens <= 0 || activeDates.isEmpty()) return emptyList()
+        val earliest = activeDates.min()
+        val gap = mutableListOf<LocalDate>()
+        var d = today.minusDays(1)
+        while (d !in activeDates && d !in frozen) {
+            if (d < earliest) return emptyList() // no streak before the gap
+            gap += d
+            if (gap.size > tokens) return emptyList()
+            d = d.minusDays(1)
+        }
+        return gap.reversed()
+    }
+
+    fun encode(dates: Set<LocalDate>): String = dates.sorted().joinToString(",") { it.toEpochDay().toString() }
+
+    fun decode(raw: String?): Set<LocalDate> =
+        raw.orEmpty().split(",").mapNotNull { it.trim().toLongOrNull()?.let(LocalDate::ofEpochDay) }.toSet()
 }
 
 // ---------------------------------------------------------------- daily quests
@@ -179,6 +218,7 @@ data class Stats(
     val comebacks: Int,
     val weekStreak: Int,
     val bonuses: Int = 0,
+    val freezesUsed: Int = 0,
 )
 
 data class Achievement(
@@ -203,6 +243,7 @@ object Achievements {
         Achievement("streak_7", "🔥", "On Fire", "Show up 7 days in a row") { it.longestStreak >= 7 },
         Achievement("streak_30", "☄️", "Unstoppable", "Show up 30 days in a row") { it.longestStreak >= 30 },
         Achievement("weeks_4", "📅", "A Month of Mains", "4 weeks in a row with a main session") { it.weekStreak >= 4 },
+        Achievement("freeze_used", "🧊", "Safety Net", "Have a streak freeze save your streak") { it.freezesUsed >= 1 },
         Achievement("comeback", "🔄", "Welcome Back", "Come back after a break of 3+ days") { it.comebacks >= 1 },
         Achievement("habits_25", "✅", "Ticker", "Complete 25 habits") { it.habitChecks >= 25 },
         Achievement("habits_100", "💯", "Centurion", "Complete 100 habits") { it.habitChecks >= 100 },

@@ -9,6 +9,7 @@ import com.nathancameron.habit.domain.game.Achievements
 import com.nathancameron.habit.domain.game.ActivityType
 import com.nathancameron.habit.domain.game.DayFacts
 import com.nathancameron.habit.domain.game.Economy
+import com.nathancameron.habit.domain.game.Freezes
 import com.nathancameron.habit.domain.game.Gamification
 import com.nathancameron.habit.domain.game.GuessResult
 import com.nathancameron.habit.domain.game.Habit
@@ -28,6 +29,12 @@ import com.nathancameron.habit.domain.game.WordDay
 import com.nathancameron.habit.domain.game.WordGame
 import java.time.LocalDate
 import java.util.UUID
+
+sealed interface FreezeResult {
+    data class Bought(val held: Int) : FreezeResult
+    data class NotEnough(val short: Int) : FreezeResult
+    data object AtMax : FreezeResult
+}
 
 sealed interface RedeemResult {
     data class Redeemed(val reward: Reward, val coinsLeft: Int) : RedeemResult
@@ -205,6 +212,33 @@ class GameService(
         return RedeemResult.Redeemed(reward, coins - reward.cost)
     }
 
+    // ------------------------------------------------------------ streak freezes
+
+    suspend fun frozenDates(): Set<LocalDate> = Freezes.decode(game.flag(FLAG_FROZEN))
+
+    /** Freezes held right now: bought minus used. */
+    suspend fun freezeTokens(): Int =
+        game.ledger().count { it.source == LedgerSource.FREEZE } - frozenDates().size
+
+    suspend fun currentStreak(date: LocalDate = today()): Int = Streaks.current(activeDates(), date, frozenDates())
+
+    suspend fun buyFreeze(date: LocalDate = today()): FreezeResult {
+        val held = freezeTokens()
+        if (held >= Freezes.MAX_HELD) return FreezeResult.AtMax
+        val coins = wallet().coins
+        if (coins < Freezes.PRICE) return FreezeResult.NotEnough(Freezes.PRICE - coins)
+        game.addLedger(listOf(LedgerEntry(id(), date, LedgerSource.FREEZE, id(), 0, -Freezes.PRICE, "Streak freeze")))
+        return FreezeResult.Bought(held + 1)
+    }
+
+    /** Spends freezes on missed days just before today, if that saves the streak. Returns the days frozen. */
+    suspend fun applyFreezes(date: LocalDate = today()): List<LocalDate> {
+        val frozen = frozenDates()
+        val days = Freezes.daysToFreeze(activeDates(), frozen, date, freezeTokens())
+        if (days.isNotEmpty()) game.setFlag(FLAG_FROZEN, Freezes.encode(frozen + days))
+        return days
+    }
+
     // ------------------------------------------------------------ achievements & level-ups
 
     suspend fun stats(): Stats {
@@ -214,6 +248,7 @@ class GameService(
         val words = game.wordDays()
         val ledger = game.ledger()
         val active = activeDates()
+        val frozen = frozenDates()
         return Stats(
             level = wallet().level.level,
             mains = activities.count { it.type == ActivityType.MAIN_SESSION },
@@ -226,10 +261,11 @@ class GameService(
             checkins = game.checkIns().size,
             chests = ledger.count { it.source == LedgerSource.CHEST },
             rewardsRedeemed = ledger.count { it.source == LedgerSource.REWARD },
-            longestStreak = Streaks.longest(active),
+            longestStreak = Streaks.longest(active, frozen),
             comebacks = Streaks.comebacks(active),
             weekStreak = Gamification.weekStreak(activities, today()),
             bonuses = activities.count { it.type == ActivityType.BONUS },
+            freezesUsed = frozen.size,
         )
     }
 
@@ -266,6 +302,7 @@ class GameService(
         const val FLAG_ONBOARDED = "onboarded"
         const val FLAG_PROFILE = "profile"
         const val FLAG_STARTING_LEVELS = "starting_levels"
+        const val FLAG_FROZEN = "frozen_dates"
         val DEFAULT_REWARDS = listOf(
             Triple("🎮", "Guilt-free gaming hour", 150),
             Triple("🍕", "Takeaway night", 400),
