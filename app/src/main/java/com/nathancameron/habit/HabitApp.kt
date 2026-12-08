@@ -1,6 +1,7 @@
 package com.nathancameron.habit
 
 import android.app.Application
+import com.nathancameron.habit.data.BackupManager
 import com.nathancameron.habit.data.GameRepository
 import com.nathancameron.habit.data.LocalGameRepository
 import com.nathancameron.habit.data.LocalSettingsRepository
@@ -30,6 +31,7 @@ class AppContainer(app: Application) {
     /** Replays workout levels from the questionnaire's starting levels rather than level 1. */
     val workoutService = WorkoutService(workoutRepository, { gameService.startingLevels() })
     val celebrations = Celebrations(gameService)
+    val backup = BackupManager(app, database, workoutRepository, gameRepository)
 }
 
 class HabitApp : Application() {

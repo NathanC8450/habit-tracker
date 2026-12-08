@@ -1,5 +1,16 @@
 package com.nathancameron.habit.ui.settings
 
+import com.nathancameron.habit.data.BackupManager
+import java.time.LocalDate
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.net.Uri
 import android.app.TimePickerDialog
 import android.content.Context
 import android.text.format.DateFormat
@@ -51,7 +62,7 @@ class SettingsViewModel(private val settings: SettingsRepository) : ViewModel() 
 }
 
 @Composable
-fun SettingsScreen(settings: SettingsRepository, onBack: () -> Unit) {
+fun SettingsScreen(settings: SettingsRepository, backup: BackupManager, onBack: () -> Unit) {
     val vm: SettingsViewModel = viewModel(factory = viewModelFactory { initializer { SettingsViewModel(settings) } })
     val time by vm.reminderTime.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -90,6 +101,71 @@ fun SettingsScreen(settings: SettingsRepository, onBack: () -> Unit) {
                     }
                 }
             }
+            item { BackupCard(backup) }
         }
     }
 }
+
+@Composable
+private fun BackupCard(backup: BackupManager) {
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var confirmRestore by remember { mutableStateOf<Uri?>(null) }
+    val today = LocalDate.now()
+
+    fun run(label: String, block: suspend () -> String?) {
+        busy = true
+        status = label
+        scope.launch {
+            status = try { block() } catch (e: Exception) { "Something went wrong: ${e.message}" }
+            busy = false
+        }
+    }
+
+    val saveBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        uri?.let { run("Backing up…") { backup.backupTo(it); "✅ Backup saved. Keep it somewhere safe, like Google Drive." } }
+    }
+    val exportCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        uri?.let { run("Exporting…") { backup.exportCsvTo(it); "✅ Exported a zip of CSV files (opens in Sheets or Excel)." } }
+    }
+    val pickRestore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        confirmRestore = uri
+    }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Backup & export", fontWeight = FontWeight.Bold)
+            Text(
+                "Everything lives on this phone. Save a backup now and then, so a lost or reset phone doesn't take your progress with it.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            FilledTonalButton(onClick = { saveBackup.launch("habit-backup-$today.db") }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text("💾 Save backup")
+            }
+            FilledTonalButton(onClick = { pickRestore.launch(arrayOf("*/*")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text("♻️ Restore from backup")
+            }
+            FilledTonalButton(onClick = { exportCsv.launch("habit-export-$today.zip") }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text("📊 Export to spreadsheets (CSV)")
+            }
+            status?.let { Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold) }
+        }
+    }
+
+    confirmRestore?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { confirmRestore = null },
+            title = { Text("Restore this backup?") },
+            text = { Text("This replaces everything in the app with the backup's data, then restarts the app. Anything since that backup will be lost.") },
+            confirmButton = {
+                Button(onClick = {
+                    confirmRestore = null
+                    run("Restoring…") { backup.restoreFrom(uri) }
+                }) { Text("Restore") }
+            },
+            dismissButton = { TextButton(onClick = { confirmRestore = null }) { Text("Cancel") } },
+        )
+    }
+}
+

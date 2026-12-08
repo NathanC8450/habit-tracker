@@ -100,7 +100,7 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         AchievementUnlockEntity::class,
         KvEntity::class,
     ],
-    version = 4,
+    version = AppDatabase.VERSION,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -110,6 +110,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
 
     companion object {
+        const val VERSION = 4
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "habit.db")
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
