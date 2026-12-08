@@ -1,5 +1,6 @@
 package com.nathancameron.habit.ui.session
 
+import com.nathancameron.habit.ui.library.GuideContent
 import com.nathancameron.habit.ui.theme.Accent
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.platform.LocalUriHandler
@@ -318,25 +319,12 @@ private fun OutcomeDialog(outcome: SessionOutcome, onClose: () -> Unit) {
 private fun formatRest(seconds: Int): String =
     if (seconds % 60 == 0) "${seconds / 60} min" else if (seconds > 60) "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}" else "${seconds}s"
 
-/** Collapsed by default so the logging stays front and centre; tap to see steps, form tips and links. */
+/** A clear button that expands the full guide in place (the workout stays on screen). */
 @Composable
 private fun HowToSection(guide: ExerciseGuide) {
     var open by remember { mutableStateOf(false) }
-    val uri = LocalUriHandler.current
-    TextButton(onClick = { open = !open }, contentPadding = PaddingValues(0.dp)) {
-        Text(if (open) "▾ Hide how-to" else "▸ How to do it · form tips")
+    FilledTonalButton(onClick = { open = !open }, modifier = Modifier.fillMaxWidth()) {
+        Text(if (open) "Hide how-to" else "📖 How to do it & form tips")
     }
-    if (!open) return
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        guide.steps.forEachIndexed { i, step -> Text("${i + 1}. $step", style = MaterialTheme.typography.bodySmall) }
-        Spacer(Modifier.height(4.dp))
-        Text("Do", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-        guide.dos.forEach { Text("✅ $it", style = MaterialTheme.typography.bodySmall) }
-        Text("Don't", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-        guide.donts.forEach { Text("❌ $it", style = MaterialTheme.typography.bodySmall) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { uri.openUri(guide.youtubeUrl) }) { Text("▶ YouTube") }
-            OutlinedButton(onClick = { uri.openUri(guide.wikiHowUrl) }) { Text("📖 wikiHow") }
-        }
-    }
+    if (open) GuideContent(guide, compact = true)
 }

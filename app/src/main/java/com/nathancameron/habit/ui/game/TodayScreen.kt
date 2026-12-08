@@ -77,6 +77,7 @@ fun TodayScreen(
     service: WorkoutService,
     onStart: (templateId: String) -> Unit,
     onHistory: () -> Unit,
+    onLibrary: () -> Unit,
 ) {
     val homeVm: HomeViewModel = viewModel(factory = viewModelFactory { initializer { HomeViewModel(repo, service) } })
     val home by homeVm.state.collectAsStateWithLifecycle()
@@ -114,6 +115,11 @@ fun TodayScreen(
         item { QuestsCard(g, gameVm::claimChest) }
         item { TonightCard(h, onStart) }
         item { BonusCard(onStart) }
+        item {
+            androidx.compose.material3.OutlinedButton(onClick = onLibrary, modifier = Modifier.fillMaxWidth()) {
+                Text("📖 Exercise library: how to do every exercise")
+            }
+        }
         item {
             HabitsCard(
                 rows = g.habits,

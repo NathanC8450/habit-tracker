@@ -1,5 +1,6 @@
 package com.nathancameron.habit
 
+import com.nathancameron.habit.ui.library.ExerciseLibraryScreen
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
@@ -58,6 +59,8 @@ private const val HISTORY = "history"
 private const val SETTINGS = "settings"
 private const val SETUP = "setup"
 private const val SESSION_PREFIX = "session:"
+private const val LIBRARY = "library"
+private const val LIBRARY_PREFIX = "library:"
 
 class MainActivity : ComponentActivity() {
 
@@ -131,6 +134,12 @@ class MainActivity : ComponentActivity() {
                         onLogSession = startSession,
                         onBack = goTabs,
                     )
+                    current == LIBRARY || current.startsWith(LIBRARY_PREFIX) -> ExerciseLibraryScreen(
+                        repo = c.workoutRepository,
+                        service = c.workoutService,
+                        initialExerciseId = current.removePrefix(LIBRARY_PREFIX).takeIf { current.startsWith(LIBRARY_PREFIX) },
+                        onBack = goTabs,
+                    )
                     current == SETTINGS -> SettingsScreen(c.settingsRepository, c.backup, onBack = goTabs)
                     else -> Scaffold(
                         snackbarHost = { SnackbarHost(snackbar) },
@@ -149,15 +158,16 @@ class MainActivity : ComponentActivity() {
                     ) { padding ->
                         Box(Modifier.fillMaxSize().padding(padding)) {
                             when (tab) {
-                                Tab.TODAY -> TodayScreen(gameVm, c.workoutRepository, c.workoutService, onStart = startSession, onHistory = { route = HISTORY })
+                                Tab.TODAY -> TodayScreen(gameVm, c.workoutRepository, c.workoutService, onStart = startSession, onHistory = { route = HISTORY }, onLibrary = { route = LIBRARY })
                                 Tab.PLAY -> PlayScreen(gameVm)
-                                Tab.PROGRESS -> ProgressScreen(gameVm)
+                                Tab.PROGRESS -> ProgressScreen(gameVm, onOpenExercise = { id -> route = LIBRARY_PREFIX + id })
                                 Tab.SHOP -> ShopScreen(gameVm)
                                 Tab.ME -> MeScreen(
                                     gameVm = gameVm,
                                     profileName = profile?.name,
                                     onHistory = { route = HISTORY },
                                     onSettings = { route = SETTINGS },
+                                    onLibrary = { route = LIBRARY },
                                     onRedoSetup = { route = SETUP },
                                 )
                             }

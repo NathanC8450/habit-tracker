@@ -1,5 +1,6 @@
 package com.nathancameron.habit.ui.game
 
+import androidx.compose.foundation.clickable
 import com.nathancameron.habit.ui.theme.Accent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +56,7 @@ private val DayMonth = DateTimeFormatter.ofPattern("d MMM")
 private val MOOD_EMOJI = listOf("😣", "😕", "😐", "🙂", "😄")
 
 @Composable
-fun ProgressScreen(gameVm: GameViewModel) {
+fun ProgressScreen(gameVm: GameViewModel, onOpenExercise: (String) -> Unit) {
     val insightsState by gameVm.insights.collectAsStateWithLifecycle()
     val gameState by gameVm.state.collectAsStateWithLifecycle()
     val i = insightsState
@@ -79,9 +80,12 @@ fun ProgressScreen(gameVm: GameViewModel) {
                 i.habitRates.forEach { HabitRateRow(it) }
             }
         }
-        item { Text("Exercises", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black) }
+        item {
+            Text("Exercises", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+            Text("Tap an exercise for how to do it and its full level ladder.", style = MaterialTheme.typography.bodySmall)
+        }
         if (i.exercises.isEmpty()) item { Text("Log a workout and your levels and personal bests show up here.", style = MaterialTheme.typography.bodySmall) }
-        items(i.exercises, key = { it.exercise.id }) { ExerciseCard(it) }
+        items(i.exercises, key = { it.exercise.id }) { ExerciseCard(it) { onOpenExercise(it.exercise.id) } }
     }
 }
 
@@ -190,9 +194,9 @@ private fun HabitRateRow(r: HabitRate) {
 }
 
 @Composable
-private fun ExerciseCard(e: ExerciseInsight) {
+private fun ExerciseCard(e: ExerciseInsight, onOpen: () -> Unit) {
     val unit = if (e.exercise.measure == Measure.SECONDS) "s" else " reps"
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth().clickable(onClickLabel = "Open guide", onClick = onOpen)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(e.exercise.name, Modifier.weight(1f), fontWeight = FontWeight.Bold)

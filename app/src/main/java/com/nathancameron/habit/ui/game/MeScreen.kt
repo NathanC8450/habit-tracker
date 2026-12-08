@@ -35,6 +35,7 @@ fun MeScreen(
     profileName: String?,
     onHistory: () -> Unit,
     onSettings: () -> Unit,
+    onLibrary: () -> Unit,
     onRedoSetup: () -> Unit,
 ) {
     val state by gameVm.state.collectAsStateWithLifecycle()
@@ -83,6 +84,7 @@ fun MeScreen(
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onLibrary, modifier = Modifier.fillMaxWidth()) { Text("📖 Exercise library") }
                 OutlinedButton(onClick = onHistory, modifier = Modifier.fillMaxWidth()) { Text("Workout history & backfill") }
                 OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) { Text("Settings") }
                 OutlinedButton(onClick = onRedoSetup, modifier = Modifier.fillMaxWidth()) { Text("Redo setup questionnaire") }
