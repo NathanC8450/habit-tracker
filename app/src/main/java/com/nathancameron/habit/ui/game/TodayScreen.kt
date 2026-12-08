@@ -148,6 +148,66 @@ fun TodayScreen(
 }
 
 @Composable
+fun PlayerHeader(g: GameUiState) {
+    val level = g.wallet.level
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Level ${level.level}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+            Spacer(Modifier.weight(1f))
+            StatPill("🔥 ${g.streak}" + if (g.freezeTokens > 0) "  🧊${g.freezeTokens}" else "", Coral)
+            Spacer(Modifier.width(6.dp))
+            StatPill("🪙 ${g.wallet.coins}", Sun)
+        }
+        Spacer(Modifier.height(6.dp))
+        LinearProgressIndicator(
+            progress = { level.xpIntoLevel.toFloat() / level.xpForNextLevel },
+            modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)),
+            color = Violet,
+        )
+        Text(
+            "${level.xpIntoLevel} / ${level.xpForNextLevel} XP to level ${level.level + 1}",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+@Composable
+private fun QuestsCard(g: GameUiState, onClaim: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Daily quests", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+            g.quests.forEach { q ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (q.done) "✅" else "⬜", fontSize = 18.sp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        q.quest.title,
+                        modifier = Modifier.weight(1f),
+                        textDecoration = if (q.done) TextDecoration.LineThrough else null,
+                    )
+                    if (q.quest.target > 1) Text("${q.progress}/${q.quest.target}", fontWeight = FontWeight.Bold)
+                }
+            }
+            when {
+                g.chestClaimed -> Text("🎁 Chest opened. New quests tomorrow!", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                g.allQuestsDone -> Button(
+                    onClick = onClaim,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Coral),
+                ) { Text("🎁 Open chest  (+${Economy.CHEST_XP} XP, +${Economy.CHEST_COINS} 🪙)", fontWeight = FontWeight.Bold) }
+                else -> Text(
+                    "🔒 Finish all 3 to open today's chest",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun HabitsCard(
     rows: List<HabitRow>,
     editMode: Boolean,
