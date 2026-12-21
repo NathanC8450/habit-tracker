@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.nathancameron.habit"
-    compileSdk = 35
+    compileSdk = 36 // Health Connect 1.1 needs 36 to compile; targetSdk stays 35
 
     defaultConfig {
         applicationId = "com.nathancameron.habit"
