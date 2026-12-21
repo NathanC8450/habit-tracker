@@ -59,12 +59,12 @@ class ScreenshotTest {
     private fun shot(name: String) {
         settle()
         // Draw the window ourselves: captureToImage waits on PixelCopy, which never answers here.
-        var bmp: Bitmap? = null
+        var drawn: Bitmap? = null
         scenario.onActivity { act ->
             val v = act.window.decorView
-            bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) }
+            drawn = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) }
         }
-        val bmp = bmp!!
+        val bmp = drawn!!
         File(outDir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
