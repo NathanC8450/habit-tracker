@@ -60,7 +60,7 @@ class FakeRepo : WorkoutRepository {
         val id = "s${sessions.size + 1}"
         sessions += LoggedSession(id, templateId, kind, date, xp, multiplier, createdAt = ++clock)
         results.forEachIndexed { i, r ->
-            exercises += LoggedExercise("$id-e$i", id, r.exerciseId, r.level, r.setValues, r.effort, r.jointPain)
+            exercises += LoggedExercise("$id-e$i", id, r.exerciseId, r.level, r.setValues, r.effort, r.jointPain, r.formScore)
         }
         return id
     }

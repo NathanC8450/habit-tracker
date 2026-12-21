@@ -21,7 +21,13 @@ data class ExerciseInsight(
     val sessions: Int,
     val best: PersonalBest?,
     val changes: List<LevelChange>,
-)
+    /** Camera form scores, oldest first. */
+    val formScores: List<Pair<LocalDate, Int>> = emptyList(),
+) {
+    /** Average of your last 5 checked sessions. */
+    val recentForm: Int? get() = formScores.takeLast(5).takeIf { it.isNotEmpty() }?.map { it.second }?.average()?.toInt()
+    val bestForm: Int? get() = formScores.maxOfOrNull { it.second }
+}
 
 data class Insights(
     /** How many things you did each day (workouts, walk, habits, word, check-in). */
@@ -33,6 +39,7 @@ data class Insights(
     val exercises: List<ExerciseInsight>,
     /** Recent check-in moods (1–5), oldest first. */
     val moods: List<Pair<LocalDate, Int>>,
+    val strength: StrengthReport? = null,
 )
 
 object InsightsCalc {
@@ -83,6 +90,7 @@ object InsightsCalc {
                 sessions = mine.size,
                 best = best,
                 changes = timeline.filter { it.exerciseId == ex.id },
+                formScores = mine.sortedBy { it.first }.mapNotNull { (date, r) -> r.formScore?.let { date to it } },
             )
         }.sortedByDescending { it.sessions }
     }

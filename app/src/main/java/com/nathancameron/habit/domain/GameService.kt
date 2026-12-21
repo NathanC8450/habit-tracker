@@ -1,5 +1,6 @@
 package com.nathancameron.habit.domain
 
+import com.nathancameron.habit.domain.game.StrengthScore
 import com.nathancameron.habit.data.CheckIn
 import com.nathancameron.habit.data.GameRepository
 import com.nathancameron.habit.data.HabitCheck
@@ -325,6 +326,7 @@ class GameService(
             habitRates = InsightsCalc.habitRates(habits, completed, date),
             exercises = InsightsCalc.exerciseInsights(entries, startingLevels()),
             moods = checkIns.sortedBy { it.date }.takeLast(14).map { it.date to it.mood },
+            strength = StrengthScore.compute(entries, startingLevels(), date),
         )
     }
 
@@ -338,6 +340,9 @@ class GameService(
         val ledger = game.ledger()
         val active = activeDates()
         val frozen = frozenDates()
+        val details = workout.sessionDetails()
+        val formScores = details.flatMap { d -> d.exercises.mapNotNull { it.formScore } }
+        val replayEntries = details.map { d -> ReplayEntry(d.session.date, d.session.createdAt, d.session.kind, d.exercises.map { it.toResult() }) }
         return Stats(
             level = wallet().level.level,
             mains = activities.count { it.type == ActivityType.MAIN_SESSION },
@@ -358,6 +363,9 @@ class GameService(
             weekStreak = Gamification.weekStreak(activities, today()),
             bonuses = activities.count { it.type == ActivityType.BONUS },
             freezesUsed = frozen.size,
+            form90 = formScores.count { it >= 90 },
+            form85 = formScores.count { it >= 85 },
+            strengthScore = StrengthScore.compute(replayEntries, startingLevels(), today()).overall,
         )
     }
 

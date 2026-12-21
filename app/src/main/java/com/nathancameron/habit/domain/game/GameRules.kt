@@ -250,6 +250,10 @@ data class Stats(
     val weekStreak: Int,
     val bonuses: Int = 0,
     val freezesUsed: Int = 0,
+    /** Exercises logged with a camera form score of 90+ / 85+. */
+    val form90: Int = 0,
+    val form85: Int = 0,
+    val strengthScore: Int = 0,
 )
 
 data class Achievement(
@@ -275,6 +279,10 @@ object Achievements {
         Achievement("streak_30", "☄️", "Unstoppable", "Show up 30 days in a row") { it.longestStreak >= 30 },
         Achievement("weeks_4", "📅", "A Month of Mains", "4 weeks in a row with a main session") { it.weekStreak >= 4 },
         Achievement("freeze_used", "🧊", "Safety Net", "Have a streak freeze save your streak") { it.freezesUsed >= 1 },
+        Achievement("form_clean", "🎯", "Clean Set", "Score 90+ on a camera form check") { it.form90 >= 1 },
+        Achievement("form_master", "🥋", "Form Master", "Score 85+ on 10 form-checked exercises") { it.form85 >= 10 },
+        Achievement("strength_25", "📈", "Getting There", "Reach a Strength Score of 25") { it.strengthScore >= 25 },
+        Achievement("strength_50", "🏔️", "Halfway Up", "Reach a Strength Score of 50") { it.strengthScore >= 50 },
         Achievement("comeback", "🔄", "Welcome Back", "Come back after a break of 3+ days") { it.comebacks >= 1 },
         Achievement("habits_25", "✅", "Ticker", "Complete 25 habits") { it.habitChecks >= 25 },
         Achievement("habits_100", "💯", "Centurion", "Complete 100 habits") { it.habitChecks >= 100 },

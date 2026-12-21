@@ -1,5 +1,7 @@
 package com.nathancameron.habit.ui.game
 
+import com.nathancameron.habit.domain.workout.MuscleGroup
+import com.nathancameron.habit.domain.game.StrengthReport
 import androidx.compose.foundation.clickable
 import com.nathancameron.habit.ui.theme.Accent
 import androidx.compose.foundation.Canvas
@@ -71,6 +73,7 @@ fun ProgressScreen(gameVm: GameViewModel, onOpenExercise: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item { Text("Progress", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black) }
+        i.strength?.let { s -> item { StrengthCard(s) } }
         item { Section("Showing up · last ${InsightsCalc.HEATMAP_WEEKS} weeks") { Heatmap(i, today) } }
         item { Section("XP per week") { WeeklyXpBars(i.weeklyXp, today) } }
         if (i.moods.isNotEmpty()) item { Section("Mood (recent check-ins)") { Moods(i.moods) } }
@@ -214,6 +217,14 @@ private fun ExerciseCard(e: ExerciseInsight, onOpen: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
                 )
             }
+            e.recentForm?.let { recent ->
+                Text(
+                    "🎥 Form $recent (last ${minOf(5, e.formScores.size)} checks) · best ${e.bestForm}",
+                    style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
+                    color = if (recent >= 85) Accent.mint else if (recent >= 60) Accent.sun else Accent.coral,
+                )
+                FormDots(e.formScores.takeLast(12).map { it.second })
+            }
             Text("${e.sessions} session${if (e.sessions == 1) "" else "s"} logged", style = MaterialTheme.typography.labelSmall)
             if (e.changes.isNotEmpty()) {
                 Text(
@@ -221,6 +232,58 @@ private fun ExerciseCard(e: ExerciseInsight, onOpen: () -> Unit) {
                     style = MaterialTheme.typography.labelSmall, color = Accent.mint, fontWeight = FontWeight.Bold,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun StrengthCard(s: StrengthReport) {
+    Card(Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Strength Score", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("${s.overall}", fontSize = 56.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(" / 100", fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(bottom = 10.dp))
+                Spacer(Modifier.weight(1f))
+                val change = s.monthChange
+                Text(
+                    when {
+                        change > 0 -> "+$change in 30 days"
+                        change < 0 -> "$change in 30 days"
+                        else -> "Level up to grow it"
+                    },
+                    fontWeight = FontWeight.Bold,
+                    color = if (change >= 0) Accent.mint else Accent.coral,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+            }
+            Text(
+                "How far up each exercise's ladder you are, counting reps within your level. Top of every ladder = 100.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            MuscleGroup.values().forEach { g ->
+                val v = s.byGroup[g] ?: 0
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${g.emoji} ${g.label}", Modifier.width(130.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    LinearProgressIndicator(
+                        progress = { v / 100f },
+                        modifier = Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)),
+                        color = Accent.violet,
+                    )
+                    Text("$v", Modifier.width(36.dp), textAlign = TextAlign.End, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+            }
+        }
+    }
+}
+
+/** One dot per checked session, coloured by score, oldest left. */
+@Composable
+private fun FormDots(scores: List<Int>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        scores.forEach { sc ->
+            val c = if (sc >= 85) Mint else if (sc >= 60) Sun else Coral
+            Box(Modifier.size(10.dp).clip(RoundedCornerShape(5.dp))) { Canvas(Modifier.fillMaxSize()) { drawRect(c) } }
         }
     }
 }
