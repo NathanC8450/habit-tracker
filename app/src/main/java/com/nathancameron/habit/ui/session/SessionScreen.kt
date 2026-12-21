@@ -218,7 +218,7 @@ private fun DateCard(vm: SessionViewModel) {
                             datePicker.maxDate = vm.today.atTime(23, 59).atZone(zone).toInstant().toEpochMilli()
                         }.show()
                     },
-                    label = { Text(if (isEarlier) vm.date.format(DAY) else "Earlier…") },
+                    label = { Text(if (isEarlier) vm.date.format(DAY) else "Pick a date") },
                 )
             }
         }
@@ -392,7 +392,7 @@ fun SetStepper(
 @Composable
 fun EffortAndPain(effort: Effort, onEffort: (Effort) -> Unit, jointPain: Boolean, onJointPain: (Boolean) -> Unit) {
     Text("How did it feel?", style = MaterialTheme.typography.labelLarge)
-    Text("Easy = 3+ reps left · Good ≈ 2 left · Grind = 0–1 left", style = MaterialTheme.typography.bodySmall)
+    Text("Easy: 3 or more reps left. Good: about 2 left. Grind: 0 or 1 left.", style = MaterialTheme.typography.bodySmall, color = mutedText)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(Effort.EASY to "Easy", Effort.GOOD to "Good", Effort.HARD to "Grind").forEach { (e, label) ->
             FilterChip(selected = effort == e, onClick = { onEffort(e) }, label = { Text(label) })
@@ -443,7 +443,7 @@ private fun formatRest(seconds: Int): String =
 private fun HowToSection(guide: ExerciseGuide, exerciseId: String) {
     var open by remember { mutableStateOf(false) }
     FilledTonalButton(onClick = { open = !open }, modifier = Modifier.fillMaxWidth()) {
-        Text(if (open) "Hide how-to" else "📖 How to do it & form tips")
+        Text(if (open) "Hide how-to" else "How to do it, with form tips")
     }
     if (open) {
         Demos.forExercise(exerciseId)?.let { DemoView(it, "Animated demo of the exercise. Tap to pause.", height = 150.dp) }
