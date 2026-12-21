@@ -82,6 +82,14 @@ class WorkoutService(
         return PlannedSession(template, planned)
     }
 
+    /** Plans one exercise for a session (used when swapping): your level there, sets and targets. */
+    suspend fun planExercise(template: SessionTemplate, exerciseId: String): PlannedExercise {
+        val exercise = Program.exercises.getValue(exerciseId)
+        val level = (repo.levels()[exerciseId] ?: 1).coerceIn(1, exercise.maxLevel)
+        val sets = Program.setsFor(template, exercise)
+        return PlannedExercise(exercise, level, sets, ProgressionEngine.targetsFor(exercise, level, sets, repo.lastValuesAtLevel(exerciseId, level)))
+    }
+
     /** Today back to [Program.BACKFILL_DAYS] days ago: the dates a session or walk can be logged for. */
     fun loggableDates(date: LocalDate = today()): List<LocalDate> =
         (0..Program.BACKFILL_DAYS).map { date.minusDays(it) }

@@ -93,6 +93,15 @@ class SessionViewModel(private val templateId: String, private val service: Work
         }
     }
 
+    /** Replaces an exercise for this workout only (missing kit, a grumbling joint, no space). */
+    fun swap(entry: EntryState, newExerciseId: String) {
+        val s = session ?: return
+        viewModelScope.launch {
+            val planned = service.planExercise(s.template, newExerciseId)
+            entries = entries.map { if (it === entry) EntryState(planned) else it }
+        }
+    }
+
     fun finish() {
         val s = session ?: return
         if (saving || outcome != null) return

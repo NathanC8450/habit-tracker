@@ -1,5 +1,11 @@
 package com.nathancameron.habit.ui.session
 
+import androidx.compose.foundation.clickable
+import com.nathancameron.habit.ui.library.DemoView
+import com.nathancameron.habit.domain.workout.Demos
+import com.nathancameron.habit.domain.workout.Swaps
+import com.nathancameron.habit.domain.workout.WarmUps
+import com.nathancameron.habit.domain.workout.SessionTemplate
 import com.nathancameron.habit.ui.form.FormCheckScreen
 import com.nathancameron.habit.domain.form.FormSpecs
 import com.nathancameron.habit.ui.library.GuideContent
@@ -135,11 +141,16 @@ fun SessionScreen(templateId: String, instanceKey: Int, service: WorkoutService,
             }
             item { DateCard(vm) }
             if (session.template.kind != SessionKind.KEEPER) {
-                item { WarmUpCard() }
+                item { WarmUpCard(session.template) }
             }
             items(vm.entries, key = { it.planned.exercise.id }) { entry ->
                 val rest = Program.restSecondsFor(session.template.kind, entry.planned.exercise.id)
-                ExerciseCard(entry, rest, onFormCheck = { formFor = entry }) { vm.startRest(rest) }
+                ExerciseCard(
+                    entry, rest,
+                    onFormCheck = { formFor = entry },
+                    swaps = Swaps.forExercise(entry.planned.exercise.id, vm.entries.map { it.planned.exercise.id }),
+                    onSwap = { id -> vm.swap(entry, id) },
+                ) { vm.startRest(rest) }
             }
             item {
                 vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -218,17 +229,67 @@ private fun RestBar(vm: SessionViewModel) {
 }
 
 @Composable
-private fun WarmUpCard() {
+private fun WarmUpCard(template: SessionTemplate) {
+    val moves = remember(template.id) { WarmUps.forTemplate(template) }
+    val done = remember(template.id) { androidx.compose.runtime.mutableStateListOf<String>() }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("Warm-up · 5 min", fontWeight = FontWeight.Bold)
-            Program.warmUp.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Warm-up · about 5 min", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("${done.size}/${moves.size}", fontWeight = FontWeight.Bold, color = Accent.violet)
+            }
+            Text("Matched to what this session trains. Tap each one as you finish it.", style = MaterialTheme.typography.bodySmall)
+            moves.forEach { m ->
+                val ticked = m.name in done
+                Row(
+                    Modifier.fillMaxWidth().clickable { if (ticked) done.remove(m.name) else done.add(m.name) }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Checkbox(checked = ticked, onCheckedChange = { if (it) done.add(m.name) else done.remove(m.name) })
+                    Column(Modifier.weight(1f)) {
+                        Text(m.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text(m.amount, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun ExerciseCard(entry: EntryState, restSeconds: Int, onFormCheck: () -> Unit, onRest: () -> Unit) {
+private fun ExerciseCard(
+    entry: EntryState,
+    restSeconds: Int,
+    onFormCheck: () -> Unit,
+    swaps: List<com.nathancameron.habit.domain.workout.Exercise>,
+    onSwap: (String) -> Unit,
+    onRest: () -> Unit,
+) {
+    var choosingSwap by remember { mutableStateOf(false) }
+    if (choosingSwap) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { choosingSwap = false },
+            title = { Text("Swap ${entry.planned.exercise.name} for…") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Just for this workout. Your plan stays the same.", style = MaterialTheme.typography.bodySmall)
+                    swaps.forEach { ex ->
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { onSwap(ex.id); choosingSwap = false },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text(ex.name, fontWeight = FontWeight.Bold)
+                                ExerciseGuides.forExercise(ex.id)?.let { Text(it.type, style = MaterialTheme.typography.bodySmall) }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { choosingSwap = false }) { Text("Keep this one") } },
+        )
+    }
     val p = entry.planned
     val level = p.exercise.level(p.level)
     val unit = if (p.exercise.measure == Measure.SECONDS) "s" else "reps"
@@ -249,7 +310,10 @@ private fun ExerciseCard(entry: EntryState, restSeconds: Int, onFormCheck: () ->
                 style = MaterialTheme.typography.bodySmall,
             )
             Text("⏱ Rest ${formatRest(restSeconds)} between sets", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-            guide?.let { HowToSection(it) }
+            guide?.let { HowToSection(it, p.exercise.id) }
+            if (swaps.isNotEmpty()) {
+                TextButton(onClick = { choosingSwap = true }) { Text("⇄ Swap exercise (no kit, no space, sore joint)") }
+            }
             if (FormSpecs.forExercise(p.exercise.id) != null) {
                 Button(onClick = onFormCheck, modifier = Modifier.fillMaxWidth()) { Text("🎥 Check my form (camera counts your reps)") }
             }
@@ -350,12 +414,15 @@ private fun OutcomeDialog(outcome: SessionOutcome, onClose: () -> Unit) {
 private fun formatRest(seconds: Int): String =
     if (seconds % 60 == 0) "${seconds / 60} min" else if (seconds > 60) "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}" else "${seconds}s"
 
-/** A clear button that expands the full guide in place (the workout stays on screen). */
+/** A clear button that expands the demo and full guide in place (the workout stays on screen). */
 @Composable
-private fun HowToSection(guide: ExerciseGuide) {
+private fun HowToSection(guide: ExerciseGuide, exerciseId: String) {
     var open by remember { mutableStateOf(false) }
     FilledTonalButton(onClick = { open = !open }, modifier = Modifier.fillMaxWidth()) {
         Text(if (open) "Hide how-to" else "📖 How to do it & form tips")
     }
-    if (open) GuideContent(guide, compact = true)
+    if (open) {
+        Demos.forExercise(exerciseId)?.let { DemoView(it, "Animated demo of the exercise. Tap to pause.", height = 150.dp) }
+        GuideContent(guide, compact = true)
+    }
 }

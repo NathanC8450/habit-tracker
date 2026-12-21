@@ -1,5 +1,6 @@
 package com.nathancameron.habit.ui.library
 
+import com.nathancameron.habit.domain.workout.Demos
 import com.nathancameron.habit.ui.form.FormCheckScreen
 import com.nathancameron.habit.domain.form.FormSpecs
 import androidx.activity.compose.BackHandler
@@ -172,6 +173,12 @@ private fun ExerciseDetail(c: CatalogEntry, modifier: Modifier, onPractise: () -
             TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) { Text("← Back") }
             Text(e.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
             c.guide?.let { Text(it.type, style = MaterialTheme.typography.titleSmall, color = Accent.coral, fontWeight = FontWeight.Bold) }
+        }
+        Demos.forExercise(e.id)?.let { demo ->
+            item {
+                DemoView(demo, "Animated demo of ${e.name}. Tap to pause.", height = 220.dp)
+                Text("Moving at the real tempo. The orange dot is the joint doing the work. Tap to pause.", style = MaterialTheme.typography.bodySmall)
+            }
         }
         item {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
