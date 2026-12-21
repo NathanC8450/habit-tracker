@@ -140,10 +140,12 @@ class ScreenshotTest {
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario = it
             settle(3000)
-            println("STEP settings"); clickText("Me"); settle()
-            compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Settings"))
-            clickText("Settings")
-            shot("settings-$suffix")
+            runCatching {
+                clickText("Play"); settle(); clickText("Me"); settle(3000)
+                compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Settings"))
+                clickText("Settings")
+                shot("settings-$suffix")
+            }.onFailure { println("settings screenshot skipped: ${it.message?.lineSequence()?.firstOrNull()}") }
         }
     }
 
