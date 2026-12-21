@@ -66,25 +66,23 @@ fun MeScreen(
         }
         items(g.achievements, key = { it.achievement.id }) { row ->
             val unlocked = row.unlockedAt != null
-            Card(
-                Modifier.fillMaxWidth().alpha(if (unlocked) 1f else 0.45f),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (unlocked) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
-                ),
-            ) {
-                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Earned ones are rewards (sun block); locked ones stay plain but fully readable.
+            val colors = if (unlocked) com.nathancameron.habit.ui.theme.Blocks.sun else com.nathancameron.habit.ui.theme.Blocks.neutral
+            com.nathancameron.habit.ui.theme.Block(colors, padding = 12.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (unlocked) row.achievement.emoji else "🔒", fontSize = 26.sp)
                     Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text(row.achievement.name, fontWeight = FontWeight.Bold)
-                        Text(row.achievement.description, style = MaterialTheme.typography.bodySmall)
+                    Column(Modifier.weight(1f)) {
+                        Text(row.achievement.name, style = MaterialTheme.typography.titleSmall)
+                        Text(row.achievement.description, style = MaterialTheme.typography.bodySmall, color = com.nathancameron.habit.ui.theme.mutedText)
                     }
+                    if (!unlocked) Text("Locked", style = MaterialTheme.typography.labelMedium, color = com.nathancameron.habit.ui.theme.mutedText)
                 }
             }
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onLibrary, modifier = Modifier.fillMaxWidth()) { Text("📖 Exercise library") }
+                OutlinedButton(onClick = onLibrary, modifier = Modifier.fillMaxWidth()) { Text("Exercise library") }
                 OutlinedButton(onClick = onHistory, modifier = Modifier.fillMaxWidth()) { Text("Workout history & backfill") }
                 OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) { Text("Settings") }
                 OutlinedButton(onClick = onRedoSetup, modifier = Modifier.fillMaxWidth()) { Text("Redo setup questionnaire") }

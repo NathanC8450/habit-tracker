@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.nathancameron.habit.HabitApp
@@ -93,6 +94,8 @@ class ScreenshotTest {
                 runCatching { clickText(tab); shot("${tab.lowercase()}-$suffix") }
             }
             runCatching { clickText("Today"); settle(3000); shot("today2-$suffix") }
+            runCatching { clickText("Me"); settle(); compose.onAllNodes(hasText("Settings"))[0].performScrollTo().performClick(); shot("settings-$suffix") }
+            runCatching { clickText("Done"); clickText("Today"); settle(); compose.onAllNodes(hasText("Start session", substring = true))[0].performClick(); shot("session-$suffix") }
             File(outDir, "log-$suffix.txt").writeText(
                 ShadowLog.getLogs().filter { it.type >= android.util.Log.WARN }
                     .joinToString("\n") { "${it.tag}: ${it.msg} ${it.throwable?.stackTraceToString()?.take(1500) ?: ""}" },
@@ -104,6 +107,7 @@ class ScreenshotTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario = it
             settle(3000)
             shot("setup-light")
+            clickText("Next"); shot("setup2-light")
         }
     }
 
@@ -111,6 +115,7 @@ class ScreenshotTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario = it
             settle(3000)
             shot("setup-dark")
+            clickText("Next"); shot("setup2-dark")
         }
     }
 

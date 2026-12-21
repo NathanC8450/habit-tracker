@@ -297,17 +297,19 @@ private fun HabitsBlock(
     val colors = Blocks.mint
     Block(colors) {
         androidx.compose.runtime.CompositionLocalProvider(LocalBlockSurface provides colors.container) {
+            // Text buttons recolour their content to the theme's primary; keep the block's ink instead.
+            val ink = LocalContentColor.current
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Habits", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Text("${rows.count { it.checkedToday }} of ${rows.size}", style = MaterialTheme.typography.labelLarge)
-                TextButton(onClick = onToggleEdit) { Text(if (editMode) "Done" else "Edit", color = LocalContentColor.current) }
+                TextButton(onClick = onToggleEdit) { Text(if (editMode) "Done" else "Edit", color = ink, style = MaterialTheme.typography.labelLarge) }
             }
             if (rows.isEmpty()) Text("No habits yet. Add your first one.", style = MaterialTheme.typography.bodyMedium, color = mutedText)
             ordered.forEachIndexed { i, row ->
                 if (i > 0) androidx.compose.material3.HorizontalDivider(color = LocalContentColor.current.copy(alpha = 0.25f))
                 HabitRowView(row, editMode, onTap = { onTap(row) }, onUndo = { onUndo(row) })
             }
-            TextButton(onClick = onAdd) { Text("Add habit", color = LocalContentColor.current) }
+            TextButton(onClick = onAdd) { Text("+ Add habit", color = ink, style = MaterialTheme.typography.labelLarge) }
         }
     }
 }
@@ -349,7 +351,7 @@ private fun HabitRowView(row: HabitRow, editMode: Boolean, onTap: () -> Unit, on
         when {
             editMode -> Icon(Icons.Filled.Edit, contentDescription = null)
             h.target > 1 -> {
-                if (p.countToday > 0) TextButton(onClick = onUndo) { Text("−", style = MaterialTheme.typography.titleLarge, color = LocalContentColor.current) }
+                if (p.countToday > 0) { val ink = LocalContentColor.current; TextButton(onClick = onUndo) { Text("−", style = MaterialTheme.typography.titleLarge, color = ink) } }
                 Text("${p.countToday}/${h.target}", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.width(8.dp))
                 TickMark(row.checkedToday)
