@@ -70,13 +70,24 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 
 @Composable
-fun SessionScreen(templateId: String, instanceKey: Int, service: WorkoutService, onClose: () -> Unit) {
+fun SessionScreen(
+    templateId: String,
+    instanceKey: Int,
+    service: WorkoutService,
+    onClose: () -> Unit,
+    health: com.nathancameron.habit.data.health.HealthData? = null,
+) {
     // A fresh key per start, so a finished session's ViewModel is never reused.
     val vm: SessionViewModel = viewModel(
         key = "session-$templateId-$instanceKey",
-        factory = viewModelFactory { initializer { SessionViewModel(templateId, service) } },
+        factory = viewModelFactory { initializer { SessionViewModel(templateId, service, health) } },
     )
     val session = vm.session
     // Form check opens over the workout; the workout's state lives in the ViewModel and is untouched.
@@ -357,9 +368,16 @@ fun SetStepper(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.width(48.dp))
-        FilledTonalButton(onClick = { onChange(-1) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.width(44.dp)) { Text("−") }
-        Text("$value $unit", Modifier.width(68.dp).padding(start = 8.dp), fontWeight = FontWeight.Bold)
-        FilledTonalButton(onClick = { onChange(1) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.width(44.dp)) { Text("+") }
+        FilledTonalButton(onClick = { onChange(-1) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(48.dp)) {
+            Text("−", style = MaterialTheme.typography.titleLarge)
+        }
+        Text(
+            "$value $unit", Modifier.width(76.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
+        )
+        FilledTonalButton(onClick = { onChange(1) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(48.dp)) {
+            Text("+", style = MaterialTheme.typography.titleLarge)
+        }
         trailing()
     }
 }

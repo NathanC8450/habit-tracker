@@ -32,6 +32,7 @@ class AppContainer(app: Application) {
     val workoutService = WorkoutService(workoutRepository, { gameService.startingLevels() })
     val celebrations = Celebrations(gameService)
     val backup = BackupManager(app, database, workoutRepository, gameRepository)
+    val health = com.nathancameron.habit.data.health.HealthData(app)
 }
 
 open class HabitApp : Application() {

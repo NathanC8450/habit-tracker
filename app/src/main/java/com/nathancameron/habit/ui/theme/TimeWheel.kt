@@ -102,10 +102,11 @@ fun WheelPicker(
 
     // The effect outlives recompositions, so read the latest callback (it closes over the other wheels' values).
     val latestOnSelected by rememberUpdatedState(onSelected)
+    val view = androidx.compose.ui.platform.LocalView.current
     LaunchedEffect(state) {
         var first = true
         snapshotFlow { valueIndex(centred) }.distinctUntilChanged().collect {
-            if (!first) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            if (!first) view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) // same tick as the system time picker
             first = false
             latestOnSelected(it)
         }

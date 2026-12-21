@@ -63,7 +63,12 @@ class SettingsViewModel(private val settings: SettingsRepository) : ViewModel() 
 }
 
 @Composable
-fun SettingsScreen(settings: SettingsRepository, backup: BackupManager, onBack: () -> Unit) {
+fun SettingsScreen(
+    settings: SettingsRepository,
+    backup: BackupManager,
+    onBack: () -> Unit,
+    health: com.nathancameron.habit.data.health.HealthData? = null,
+) {
     val vm: SettingsViewModel = viewModel(factory = viewModelFactory { initializer { SettingsViewModel(settings) } })
     val time by vm.reminderTime.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -100,6 +105,7 @@ fun SettingsScreen(settings: SettingsRepository, backup: BackupManager, onBack: 
                     }
                 }
             }
+            health?.let { h -> item { com.nathancameron.habit.ui.health.HealthConnectCard(h) } }
             item { BackupCard(backup) }
         }
     }

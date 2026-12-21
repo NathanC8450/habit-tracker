@@ -5,7 +5,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 // Bright and game-like: violet primary, hot coral for streaks and XP, mint for "done", sun for coins.
 // These bright versions are for FILLS (backgrounds, confetti, chart bars). For TEXT use [Accent],
@@ -34,11 +54,11 @@ private val Light = lightColorScheme(
     onSecondary = Color.White,
     tertiary = Color(0xFF00755C),
     onTertiary = Color.White,
-    background = Color(0xFFF7F5FF),
+    background = Color.White,
     onBackground = Color(0xFF1A1530),
     surface = Color.White,
     onSurface = Color(0xFF1A1530),
-    surfaceVariant = Color(0xFFECE8FF),
+    surfaceVariant = Color(0xFFF1EEFB),
     onSurfaceVariant = Color(0xFF3F3A56),
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Color(0xFFFBFAFF),
@@ -77,7 +97,99 @@ private val Dark = darkColorScheme(
     onError = Color(0xFF690005),
 )
 
+/**
+ * Bold blocks: each part of the app owns one solid colour. Violet = tonight's workout, mint = habits
+ * and done things, coral = streaks, sun = coins and rewards. Light theme uses the full-strength
+ * colours with dark ink; dark theme uses deeper, dimmed versions with light text (easier at night).
+ * Every text pair here is at least 4.5:1.
+ */
+@Immutable
+data class BlockColors(val container: Color, val content: Color, val muted: Color)
+
+object Blocks {
+    private val violetLight = BlockColors(Violet, Color.White, Color(0xFFE4DDFF))
+    private val mintLight = BlockColors(Mint, Color(0xFF1A1530), Color(0xFF0B3D31))
+    private val coralLight = BlockColors(Coral, Color(0xFF1A1530), Color(0xFF3B0A04))
+    private val sunLight = BlockColors(Sun, Color(0xFF1A1530), Color(0xFF4A3300))
+    private val violetDark = BlockColors(Color(0xFF3A2A8C), Color(0xFFF1EDFF), Color(0xFFCFC4FF))
+    private val mintDark = BlockColors(Color(0xFF0F4F41), Color(0xFFD7FFF2), Color(0xFF9FE9D4))
+    private val coralDark = BlockColors(Color(0xFF6E2219), Color(0xFFFFE3DE), Color(0xFFFFB8AD))
+    private val sunDark = BlockColors(Color(0xFF5A4100), Color(0xFFFFF0CC), Color(0xFFF5D27A))
+
+    val violet: BlockColors @Composable get() = if (isSystemInDarkTheme()) violetDark else violetLight
+    val mint: BlockColors @Composable get() = if (isSystemInDarkTheme()) mintDark else mintLight
+    val coral: BlockColors @Composable get() = if (isSystemInDarkTheme()) coralDark else coralLight
+    val sun: BlockColors @Composable get() = if (isSystemInDarkTheme()) sunDark else sunLight
+
+    /** Quiet sections (quests, planner): neutral tint, normal text colours. */
+    val neutral: BlockColors
+        @Composable get() = MaterialTheme.colorScheme.let { BlockColors(it.surfaceVariant, it.onSurface, it.onSurfaceVariant) }
+}
+
+/** Text colour for secondary lines inside a [Block]. */
+val LocalBlockMuted = staticCompositionLocalOf { Color.Unspecified }
+
+/** A solid colour section. Content inherits the block's text colour. */
+@Composable
+fun Block(
+    colors: BlockColors,
+    modifier: Modifier = Modifier,
+    padding: Dp = 16.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(colors.container)
+            .padding(padding),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        CompositionLocalProvider(LocalContentColor provides colors.content, LocalBlockMuted provides colors.muted) {
+            content()
+        }
+    }
+}
+
+/** Muted text colour: the block's own when inside a [Block], otherwise onSurfaceVariant. */
+val mutedText: Color
+    @Composable get() = LocalBlockMuted.current.takeOrElse { MaterialTheme.colorScheme.onSurfaceVariant }
+
+// Type scale from the design system: one family, personality from weight. Numerals are Black.
+private val AppTypography = Typography().let { t ->
+    t.copy(
+        displayLarge = t.displayLarge.copy(fontSize = 56.sp, lineHeight = 60.sp, fontWeight = FontWeight.Black, letterSpacing = (-1).sp),
+        displayMedium = t.displayMedium.copy(fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Black, letterSpacing = 0.sp),
+        displaySmall = t.displaySmall.copy(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black),
+        headlineLarge = t.headlineLarge.copy(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold),
+        headlineMedium = t.headlineMedium.copy(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold),
+        headlineSmall = t.headlineSmall.copy(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold),
+        titleLarge = t.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
+        titleMedium = t.titleMedium.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold),
+        titleSmall = t.titleSmall.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold),
+        bodyLarge = t.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp),
+        bodyMedium = t.bodyMedium.copy(fontSize = 15.sp, lineHeight = 22.sp),
+        bodySmall = t.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
+        labelLarge = t.labelLarge.copy(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+        labelMedium = t.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+        labelSmall = t.labelSmall.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
+    )
+}
+
+private val AppShapes = Shapes(
+    extraSmall = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(24.dp),
+)
+
 @Composable
 fun HabitTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
+    MaterialTheme(
+        colorScheme = if (isSystemInDarkTheme()) Dark else Light,
+        typography = AppTypography,
+        shapes = AppShapes,
+        content = content,
+    )
 }

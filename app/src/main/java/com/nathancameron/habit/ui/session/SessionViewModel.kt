@@ -33,7 +33,14 @@ class EntryState(val planned: PlannedExercise) {
     )
 }
 
-class SessionViewModel(private val templateId: String, private val service: WorkoutService) : ViewModel() {
+class SessionViewModel(
+    private val templateId: String,
+    private val service: WorkoutService,
+    /** Saves finished workouts to Health Connect when allowed. Null in tests. */
+    private val health: com.nathancameron.habit.data.health.HealthData? = null,
+) : ViewModel() {
+
+    private val startedAt: java.time.Instant = java.time.Instant.now()
 
     var session by mutableStateOf<PlannedSession?>(null)
         private set
@@ -111,6 +118,8 @@ class SessionViewModel(private val templateId: String, private val service: Work
         viewModelScope.launch {
             try {
                 outcome = service.logSession(s.template, entries.map { it.toResult() }, date)
+                // Only live workouts go to Health Connect; backfilled ones have no real start time.
+                if (date == today) health?.writeWorkout(s.template.name, startedAt, java.time.Instant.now())
             } catch (e: IllegalArgumentException) {
                 error = e.message
             } finally {

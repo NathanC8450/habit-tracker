@@ -193,8 +193,8 @@ internal fun WalkCard(walked: Boolean, onToggle: (Boolean) -> Unit) {
 
 @Composable
 internal fun WeekPlanner(s: HomeUiState, onToggle: (DayOfWeek) -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
+    com.nathancameron.habit.ui.theme.Block(com.nathancameron.habit.ui.theme.Blocks.neutral) {
+        Column {
             Text(
                 if (s.planningNextWeek) "Plan next week's 2 main evenings" else "This week's main evenings",
                 fontWeight = FontWeight.Bold,
@@ -209,9 +209,9 @@ internal fun WeekPlanner(s: HomeUiState, onToggle: (DayOfWeek) -> Unit) {
                     val selected = day in s.plannedDays
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
-                            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
                             .clickable { onToggle(day) },
                         contentAlignment = Alignment.Center,
                     ) {

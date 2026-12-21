@@ -4,6 +4,15 @@ import com.nathancameron.habit.ui.library.ExerciseLibraryScreen
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.nathancameron.habit.ui.health.HealthImportButton
+import com.nathancameron.habit.ui.theme.AppIcons
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -46,12 +55,12 @@ import com.nathancameron.habit.ui.session.SessionScreen
 import com.nathancameron.habit.ui.settings.SettingsScreen
 import com.nathancameron.habit.ui.theme.HabitTheme
 
-private enum class Tab(val emoji: String, val label: String) {
-    TODAY("🏠", "Today"),
-    PLAY("🎮", "Play"),
-    PROGRESS("📈", "Progress"),
-    SHOP("🛍️", "Shop"),
-    ME("🏆", "Me"),
+private enum class Tab(val icon: ImageVector, val label: String) {
+    TODAY(Icons.Filled.Home, "Today"),
+    PLAY(Icons.Filled.Star, "Play"),
+    PROGRESS(AppIcons.Progress, "Progress"),
+    SHOP(Icons.Filled.ShoppingCart, "Shop"),
+    ME(Icons.Filled.Person, "Me"),
 }
 
 private const val TABS = "tabs"
@@ -121,12 +130,14 @@ class MainActivity : ComponentActivity() {
                             route = TABS
                             tab = Tab.TODAY
                         },
+                        healthImport = { onValues -> HealthImportButton(c.health, onValues) },
                     )
                     current.startsWith(SESSION_PREFIX) -> SessionScreen(
                         templateId = current.removePrefix(SESSION_PREFIX),
                         instanceKey = sessionCount,
                         service = c.workoutService,
                         onClose = goTabs,
+                        health = c.health,
                     )
                     current == HISTORY -> HistoryScreen(
                         repo = c.workoutRepository,
@@ -140,7 +151,7 @@ class MainActivity : ComponentActivity() {
                         initialExerciseId = current.removePrefix(LIBRARY_PREFIX).takeIf { current.startsWith(LIBRARY_PREFIX) },
                         onBack = goTabs,
                     )
-                    current == SETTINGS -> SettingsScreen(c.settingsRepository, c.backup, onBack = goTabs)
+                    current == SETTINGS -> SettingsScreen(c.settingsRepository, c.backup, onBack = goTabs, health = c.health)
                     else -> Scaffold(
                         snackbarHost = { SnackbarHost(snackbar) },
                         bottomBar = {
@@ -149,7 +160,7 @@ class MainActivity : ComponentActivity() {
                                     NavigationBarItem(
                                         selected = tab == t,
                                         onClick = { tab = t },
-                                        icon = { Text(t.emoji, fontSize = 22.sp) },
+                                        icon = { Icon(t.icon, contentDescription = null) },
                                         label = { Text(t.label) },
                                     )
                                 }
@@ -158,7 +169,7 @@ class MainActivity : ComponentActivity() {
                     ) { padding ->
                         Box(Modifier.fillMaxSize().padding(padding)) {
                             when (tab) {
-                                Tab.TODAY -> TodayScreen(gameVm, c.workoutRepository, c.workoutService, onStart = startSession, onHistory = { route = HISTORY }, onLibrary = { route = LIBRARY })
+                                Tab.TODAY -> TodayScreen(gameVm, c.workoutRepository, c.workoutService, onStart = startSession, onHistory = { route = HISTORY }, onLibrary = { route = LIBRARY }, health = c.health)
                                 Tab.PLAY -> PlayScreen(gameVm)
                                 Tab.PROGRESS -> ProgressScreen(gameVm, onOpenExercise = { id -> route = LIBRARY_PREFIX + id })
                                 Tab.SHOP -> ShopScreen(gameVm)

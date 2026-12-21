@@ -26,6 +26,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.nathancameron.habit.ui.theme.AppTextField
+import com.nathancameron.habit.ui.theme.RulerPicker
+import com.nathancameron.habit.domain.input.Rulers
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,7 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nathancameron.habit.data.SettingsRepository
@@ -76,33 +79,17 @@ fun OnboardingScreen(
     workout: WorkoutService,
     settings: SettingsRepository,
     onDone: () -> Unit,
+    /** Shows a "Fill from Health Connect" button when Health Connect is available. */
+    healthImport: (@Composable (onValues: (heightCm: Int?, weightKg: Double?) -> Unit) -> Unit)? = null,
 ) {
     var step by remember { mutableIntStateOf(0) }
     var profile by remember { mutableStateOf(initial ?: Profile()) }
     val (defaultH, defaultW) = remember { Units.defaultsFor(java.util.Locale.getDefault().country) }
     var heightUnit by remember { mutableStateOf(initial?.heightUnit ?: defaultH) }
     var weightUnit by remember { mutableStateOf(initial?.weightUnit ?: defaultW) }
-    // Each unit keeps its own text, pre-filled from any saved value so switching units shows a conversion.
-    val savedCm = initial?.heightCm
-    val savedKg = initial?.weightKg
-    var cm by remember { mutableStateOf(savedCm?.toString() ?: "") }
-    var feet by remember { mutableStateOf(savedCm?.let { Units.ftInFromCm(it).first.toString() } ?: "") }
-    var inches by remember { mutableStateOf(savedCm?.let { Units.ftInFromCm(it).second.toString() } ?: "") }
-    var kg by remember { mutableStateOf(savedKg?.let { Units.round1(it).toString() } ?: "") }
-    var stone by remember { mutableStateOf(savedKg?.let { Units.stLbFromKg(it).first.toString() } ?: "") }
-    var stoneLb by remember { mutableStateOf(savedKg?.let { Units.stLbFromKg(it).second.toString() } ?: "") }
-    var lb by remember { mutableStateOf(savedKg?.let { Units.lbFromKg(it).toString() } ?: "") }
-
-    fun heightCm(): Int? = when (heightUnit) {
-        HeightUnit.CM -> cm.toIntOrNull()
-        HeightUnit.FT_IN -> feet.toIntOrNull()?.let { f -> Units.cmFromFtIn(f, inches.toIntOrNull() ?: 0) }
-    }?.takeIf { it in 50..260 }
-
-    fun weightKg(): Double? = when (weightUnit) {
-        WeightUnit.KG -> kg.replace(',', '.').toDoubleOrNull()?.let(Units::round1)
-        WeightUnit.ST_LB -> stone.toIntOrNull()?.let { st -> Units.kgFromStLb(st, stoneLb.toDoubleOrNull() ?: 0.0) }
-        WeightUnit.LB -> lb.toDoubleOrNull()?.let(Units::kgFromLb)
-    }?.takeIf { it in 20.0..350.0 }
+    // Stored canonically (cm, kg); the rulers show whichever unit is picked. Null = skipped.
+    var heightCm by remember { mutableStateOf(initial?.heightCm) }
+    var weightKg by remember { mutableStateOf(initial?.weightKg) }
     var picks by remember { mutableStateOf(Onboarding.suggestedFor(profile.goal).toSet()) }
     var reminder by remember { mutableStateOf(SettingsRepository.DEFAULT_REMINDER) }
     var saving by remember { mutableStateOf(false) }
@@ -112,7 +99,7 @@ fun OnboardingScreen(
     fun finish() {
         if (saving) return
         saving = true
-        val final = profile.copy(heightCm = heightCm(), weightKg = weightKg(), heightUnit = heightUnit, weightUnit = weightUnit)
+        val final = profile.copy(heightCm = heightCm, weightKg = weightKg, heightUnit = heightUnit, weightUnit = weightUnit)
         scope.launch {
             game.completeOnboarding(final, Onboarding.SUGGESTIONS.filter { it in picks })
             workout.recomputeLevels()
@@ -142,42 +129,39 @@ fun OnboardingScreen(
                     Body("A few quick questions to tailor your habits and workout starting point. Everything stays on your phone.")
                     AppTextField(
                         value = profile.name, onValueChange = { profile = profile.copy(name = it.take(30)) },
-                        label = { Text("What should we call you?") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Your name") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        supporting = "Optional. Used to greet you.",
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+                        onImeAction = { step++ },
                     )
                 }
                 1 -> {
                     Title("About you")
                     Body("Optional. Stored only on this phone, for future progress tracking. It doesn't change your plan today.")
-                    Label("Height")
                     ChipRow(HeightUnit.values().toList(), { it.label }, { it == heightUnit }) { heightUnit = it }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        when (heightUnit) {
-                            HeightUnit.CM -> NumberField(cm, { cm = it.take(3) }, "Height", "cm", Modifier.weight(1f))
-                            HeightUnit.FT_IN -> {
-                                NumberField(feet, { feet = it.take(1) }, "Feet", "ft", Modifier.weight(1f))
-                                NumberField(inches, { v -> inches = v.take(2).let { if ((it.toIntOrNull() ?: 0) > 11) "11" else it } }, "Inches", "in", Modifier.weight(1f))
-                            }
-                        }
-                    }
-                    Label("Weight")
+                    RulerPicker(
+                        label = "Height",
+                        scale = Rulers.height(heightUnit),
+                        tick = Rulers.heightTicks(heightCm ?: 175, heightUnit),
+                        onTick = { heightCm = Rulers.cmFromTicks(it, heightUnit) },
+                        unitStep = if (heightUnit == HeightUnit.FT_IN) 12 else 1,
+                        twoPart = heightUnit == HeightUnit.FT_IN,
+                    )
+                    SetOrSkip(set = heightCm != null, onClear = { heightCm = null })
+                    Spacer(Modifier.height(8.dp))
                     ChipRow(WeightUnit.values().toList(), { it.label }, { it == weightUnit }) { weightUnit = it }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        when (weightUnit) {
-                            WeightUnit.KG -> NumberField(kg, { kg = it.take(5) }, "Weight", "kg", Modifier.weight(1f), decimal = true)
-                            WeightUnit.ST_LB -> {
-                                NumberField(stone, { stone = it.take(2) }, "Stone", "st", Modifier.weight(1f))
-                                NumberField(stoneLb, { v -> stoneLb = v.take(2).let { if ((it.toIntOrNull() ?: 0) > 13) "13" else it } }, "Pounds", "lb", Modifier.weight(1f))
-                            }
-                            WeightUnit.LB -> NumberField(lb, { lb = it.take(3) }, "Weight", "lb", Modifier.weight(1f))
-                        }
-                    }
-                    val h = heightCm()
-                    val w = weightKg()
-                    if (h != null || w != null) {
-                        Body(listOfNotNull(
-                            h?.let { "Height " + Units.formatHeight(it, if (heightUnit == HeightUnit.CM) HeightUnit.FT_IN else HeightUnit.CM) },
-                            w?.let { "Weight " + Units.formatWeight(it, if (weightUnit == WeightUnit.KG) WeightUnit.ST_LB else WeightUnit.KG) },
-                        ).joinToString("  ·  "))
+                    RulerPicker(
+                        label = "Weight",
+                        scale = Rulers.weight(weightUnit),
+                        tick = Rulers.weightTicks(weightKg ?: 75.0, weightUnit),
+                        onTick = { weightKg = Rulers.kgFromTicks(it, weightUnit) },
+                        unitStep = when (weightUnit) { WeightUnit.KG -> 2; WeightUnit.ST_LB -> 14; WeightUnit.LB -> 1 },
+                        twoPart = weightUnit == WeightUnit.ST_LB,
+                    )
+                    SetOrSkip(set = weightKg != null, onClear = { weightKg = null })
+                    healthImport?.invoke { h, w ->
+                        h?.let { heightCm = it }
+                        w?.let { weightKg = it }
                     }
                     Label("Gender")
                     ChipRow(Gender.values().toList(), { it.label }, { it == profile.gender }) { profile = profile.copy(gender = it) }
@@ -231,22 +215,23 @@ fun OnboardingScreen(
             Button(
                 onClick = { if (step < STEPS - 1) step++ else finish() },
                 enabled = !saving,
-            ) { Text(if (step < STEPS - 1) "Next" else "Let's go 🚀", fontWeight = FontWeight.Bold) }
+            ) { Text(if (step < STEPS - 1) "Next" else "Start my plan", fontWeight = FontWeight.Bold) }
         }
     }
 }
 
+/** Says whether a ruler's value will be saved, with a way to skip it again. */
 @Composable
-private fun NumberField(value: String, onChange: (String) -> Unit, label: String, suffix: String, modifier: Modifier, decimal: Boolean = false) {
-    AppTextField(
-        value = value,
-        onValueChange = { raw -> onChange(raw.filter { it.isDigit() || (decimal && (it == '.' || it == ',')) }) },
-        label = { Text(label) },
-        suffix = { Text(suffix) },
-        singleLine = true,
-        modifier = modifier,
-        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
-    )
+private fun SetOrSkip(set: Boolean, onClear: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (set) "Saved with your profile" else "Not set. Drag the ruler or tap the number to set it.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        if (set) TextButton(onClick = onClear) { Text("Skip") }
+    }
 }
 
 @Composable
