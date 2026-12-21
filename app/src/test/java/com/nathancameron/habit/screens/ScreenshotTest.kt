@@ -19,6 +19,7 @@ import org.junit.runner.RunWith
 import android.os.Looper
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowLog
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -91,6 +92,11 @@ class ScreenshotTest {
             for (tab in listOf("Play", "Progress", "Shop", "Me")) {
                 runCatching { clickText(tab); shot("${tab.lowercase()}-$suffix") }
             }
+            runCatching { clickText("Today"); settle(3000); shot("today2-$suffix") }
+            File(outDir, "log-$suffix.txt").writeText(
+                ShadowLog.getLogs().filter { it.type >= android.util.Log.WARN }
+                    .joinToString("\n") { "${it.tag}: ${it.msg} ${it.throwable?.stackTraceToString()?.take(1500) ?: ""}" },
+            )
         }
     }
 
