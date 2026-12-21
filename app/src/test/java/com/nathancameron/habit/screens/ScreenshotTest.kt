@@ -50,8 +50,8 @@ class ScreenshotTest {
     private fun settle(ms: Long = 1500) {
         compose.mainClock.autoAdvance = false
         repeat((ms / 100).toInt()) {
-            Thread.sleep(40)
-            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(60)
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100))
             compose.mainClock.advanceTimeBy(100)
         }
     }
