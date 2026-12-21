@@ -103,5 +103,6 @@ tasks.withType<Test>().configureEach {
     dependsOn(copyRobolectricJars)
     systemProperty("robolectric.dependency.dir", robolectricJarDir.get().asFile.absolutePath)
     systemProperty("screens.dir", layout.buildDirectory.dir("screens").get().asFile.absolutePath)
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; events("failed") }
     doFirst { logger.lifecycle("Robolectric jars: " + robolectricJarDir.get().asFile.list()?.joinToString()) }
 }

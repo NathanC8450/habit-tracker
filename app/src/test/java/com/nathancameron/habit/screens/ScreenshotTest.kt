@@ -1,11 +1,9 @@
 package com.nathancameron.habit.screens
 
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
+import android.graphics.Canvas
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -41,6 +39,8 @@ class ScreenshotTest {
 
     @get:Rule val compose = createEmptyComposeRule()
 
+    private lateinit var scenario: ActivityScenario<MainActivity>
+
     private val outDir = File(System.getProperty("screens.dir") ?: "build/screens").apply { mkdirs() }
 
     /**
@@ -58,7 +58,13 @@ class ScreenshotTest {
 
     private fun shot(name: String) {
         settle()
-        val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
+        // Draw the window ourselves: captureToImage waits on PixelCopy, which never answers here.
+        var bmp: Bitmap? = null
+        scenario.onActivity { act ->
+            val v = act.window.decorView
+            bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) }
+        }
+        val bmp = bmp!!
         File(outDir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
@@ -79,7 +85,7 @@ class ScreenshotTest {
 
     private fun tour(suffix: String) {
         seed()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario = it
             settle(3000)
             shot("today-$suffix")
             for (tab in listOf("Play", "Progress", "Shop", "Me")) {
@@ -89,14 +95,14 @@ class ScreenshotTest {
     }
 
     @Test fun onboardingLight() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario = it
             settle(3000)
             shot("setup-light")
         }
     }
 
     @Test @Config(qualifiers = "+night") fun onboardingDark() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario = it
             settle(3000)
             shot("setup-dark")
         }
