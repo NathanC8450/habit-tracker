@@ -4,6 +4,10 @@ import com.nathancameron.habit.domain.workout.MuscleGroup
 import com.nathancameron.habit.domain.game.StrengthReport
 import androidx.compose.foundation.clickable
 import com.nathancameron.habit.ui.theme.Accent
+import com.nathancameron.habit.ui.theme.Block
+import com.nathancameron.habit.ui.theme.Blocks
+import com.nathancameron.habit.ui.theme.mutedText
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,20 +76,20 @@ fun ProgressScreen(gameVm: GameViewModel, onOpenExercise: (String) -> Unit) {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item { Text("Progress", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black) }
+        item { Text("Progress", style = MaterialTheme.typography.headlineMedium) }
         i.strength?.let { s -> item { StrengthCard(s) } }
-        item { Section("Showing up · last ${InsightsCalc.HEATMAP_WEEKS} weeks") { Heatmap(i, today) } }
+        item { Section("Showing up, last ${InsightsCalc.HEATMAP_WEEKS} weeks") { Heatmap(i, today) } }
         item { Section("XP per week") { WeeklyXpBars(i.weeklyXp, today) } }
         if (i.moods.isNotEmpty()) item { Section("Mood (recent check-ins)") { Moods(i.moods) } }
         item {
-            Section("Habits · last ${InsightsCalc.HABIT_WINDOW_DAYS} days") {
+            Section("Habits, last ${InsightsCalc.HABIT_WINDOW_DAYS} days") {
                 if (i.habitRates.isEmpty()) Text("No habits yet.", style = MaterialTheme.typography.bodySmall)
                 i.habitRates.forEach { HabitRateRow(it) }
             }
         }
         item {
-            Text("Exercises", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-            Text("Tap an exercise for how to do it and its full level ladder.", style = MaterialTheme.typography.bodySmall)
+            Text("Exercises", style = MaterialTheme.typography.titleLarge)
+            Text("Tap an exercise for how to do it and its full level ladder.", style = MaterialTheme.typography.bodySmall, color = mutedText)
         }
         if (i.exercises.isEmpty()) item { Text("Log a workout and your levels and personal bests show up here.", style = MaterialTheme.typography.bodySmall) }
         items(i.exercises, key = { it.exercise.id }) { ExerciseCard(it) { onOpenExercise(it.exercise.id) } }
@@ -94,11 +98,9 @@ fun ProgressScreen(gameVm: GameViewModel, onOpenExercise: (String) -> Unit) {
 
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-            content()
-        }
+    Block(Blocks.neutral) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        content()
     }
 }
 
@@ -107,7 +109,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 private fun Heatmap(i: Insights, today: LocalDate) {
     val weeks = InsightsCalc.HEATMAP_WEEKS
     val firstMonday = WeekRules.weekStart(today).minusWeeks((weeks - 1).toLong())
-    val empty = MaterialTheme.colorScheme.surfaceVariant
+    val empty = MaterialTheme.colorScheme.surface // empty days read as gaps in the grey section
     Canvas(Modifier.fillMaxWidth().aspectRatio(weeks / 7f)) {
         val cell = size.width / weeks
         val gap = cell * 0.15f
@@ -149,6 +151,8 @@ private fun Heatmap(i: Insights, today: LocalDate) {
 
 @Composable
 private fun WeeklyXpBars(weeks: List<Pair<LocalDate, Int>>, today: LocalDate) {
+    val violet = Blocks.violet.container
+    val coral = Blocks.coral.container
     val max = (weeks.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
     val thisWeek = WeekRules.weekStart(today)
     Row(Modifier.fillMaxWidth().height(150.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -162,9 +166,15 @@ private fun WeeklyXpBars(weeks: List<Pair<LocalDate, Int>>, today: LocalDate) {
                         .height((100 * fraction).dp.coerceAtLeast(3.dp))
                         .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)),
                 ) {
-                    Canvas(Modifier.fillMaxSize()) { drawRect(if (start == thisWeek) Coral else Violet) }
+                    Canvas(Modifier.fillMaxSize()) { drawRect(if (start == thisWeek) coral else violet) }
                 }
-                Text(start.format(DayMonth), style = MaterialTheme.typography.labelSmall, fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 1)
+                // Every other week labelled, so labels stay at a readable size.
+                val idx = weeks.indexOfFirst { it.first == start }
+                Text(
+                    if ((weeks.size - 1 - idx) % 2 == 0) start.format(DayMonth) else "",
+                    style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
+                    color = mutedText,
+                )
             }
         }
     }
@@ -191,6 +201,7 @@ private fun HabitRateRow(r: HabitRate) {
             progress = { r.percent / 100f },
             modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
             color = if (r.percent >= 80) Accent.mint else if (r.percent >= 50) Accent.sun else Accent.coral,
+            trackColor = MaterialTheme.colorScheme.surface, drawStopIndicator = {},
         )
         Text("${r.done} of ${r.expected}" + if (r.habit.isDaily) " days" else " (${r.habit.perWeek}× a week)", style = MaterialTheme.typography.labelSmall)
     }
@@ -199,79 +210,72 @@ private fun HabitRateRow(r: HabitRate) {
 @Composable
 private fun ExerciseCard(e: ExerciseInsight, onOpen: () -> Unit) {
     val unit = if (e.exercise.measure == Measure.SECONDS) "s" else " reps"
-    Card(Modifier.fillMaxWidth().clickable(onClickLabel = "Open guide", onClick = onOpen)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(e.exercise.name, Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                Text("Level ${e.currentLevel}/${e.exercise.maxLevel}", color = Accent.violet, fontWeight = FontWeight.Black)
-            }
-            LinearProgressIndicator(
-                progress = { e.currentLevel.toFloat() / e.exercise.maxLevel },
-                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                color = Accent.violet,
+    Block(Blocks.neutral, Modifier.clip(RoundedCornerShape(20.dp)).clickable(onClickLabel = "Open guide", onClick = onOpen)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(e.exercise.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text("Level ${e.currentLevel} of ${e.exercise.maxLevel}", style = MaterialTheme.typography.labelLarge, color = Accent.violet)
+        }
+        LinearProgressIndicator(
+            progress = { e.currentLevel.toFloat() / e.exercise.maxLevel },
+            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+            color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.surface, drawStopIndicator = {},
+        )
+        Text(e.exercise.level(e.currentLevel).name, style = MaterialTheme.typography.bodySmall, color = mutedText)
+        e.best?.let {
+            Text("Best: ${it.value}$unit at level ${it.level} (${it.date.format(DayMonth)})", style = MaterialTheme.typography.labelLarge)
+        }
+        e.recentForm?.let { recent ->
+            Text(
+                "Form $recent over the last ${minOf(5, e.formScores.size)} checks, best ${e.bestForm}",
+                style = MaterialTheme.typography.labelLarge,
+                color = if (recent >= 85) Accent.mint else if (recent >= 60) Accent.sun else Accent.coral,
             )
-            Text(e.exercise.level(e.currentLevel).name, style = MaterialTheme.typography.bodySmall)
-            e.best?.let {
-                Text(
-                    "🏅 Best: ${it.value}$unit at level ${it.level} (${it.date.format(DayMonth)})",
-                    style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
-                )
-            }
-            e.recentForm?.let { recent ->
-                Text(
-                    "🎥 Form $recent (last ${minOf(5, e.formScores.size)} checks) · best ${e.bestForm}",
-                    style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
-                    color = if (recent >= 85) Accent.mint else if (recent >= 60) Accent.sun else Accent.coral,
-                )
-                FormDots(e.formScores.takeLast(12).map { it.second })
-            }
-            Text("${e.sessions} session${if (e.sessions == 1) "" else "s"} logged", style = MaterialTheme.typography.labelSmall)
-            if (e.changes.isNotEmpty()) {
-                Text(
-                    e.changes.takeLast(4).joinToString("   ") { c -> "⬆ L${c.level} ${c.date.format(DayMonth)}" },
-                    style = MaterialTheme.typography.labelSmall, color = Accent.mint, fontWeight = FontWeight.Bold,
-                )
-            }
+            FormDots(e.formScores.takeLast(12).map { it.second })
+        }
+        Text("${e.sessions} session${if (e.sessions == 1) "" else "s"} logged", style = MaterialTheme.typography.labelSmall, color = mutedText)
+        if (e.changes.isNotEmpty()) {
+            Text(
+                "Levelled up: " + e.changes.takeLast(4).joinToString(", ") { c -> "L${c.level} on ${c.date.format(DayMonth)}" },
+                style = MaterialTheme.typography.labelSmall, color = Accent.mint,
+            )
         }
     }
 }
 
 @Composable
 private fun StrengthCard(s: StrengthReport) {
-    Card(Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Strength Score", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onPrimaryContainer)
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text("${s.overall}", fontSize = 56.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Text(" / 100", fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(bottom = 10.dp))
-                Spacer(Modifier.weight(1f))
-                val change = s.monthChange
-                Text(
-                    when {
-                        change > 0 -> "+$change in 30 days"
-                        change < 0 -> "$change in 30 days"
-                        else -> "Level up to grow it"
-                    },
-                    fontWeight = FontWeight.Bold,
-                    color = if (change >= 0) Accent.mint else Accent.coral,
-                    modifier = Modifier.padding(bottom = 12.dp),
-                )
-            }
+    Block(Blocks.violet) {
+        Text("Strength score", style = MaterialTheme.typography.labelLarge, color = mutedText)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("${s.overall}", style = MaterialTheme.typography.displayLarge)
+            Text(" of 100", style = MaterialTheme.typography.titleMedium, color = mutedText, modifier = Modifier.padding(bottom = 8.dp))
+            Spacer(Modifier.weight(1f))
+            val change = s.monthChange
             Text(
-                "How far up each exercise's ladder you are, counting reps within your level. Top of every ladder = 100.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                when {
+                    change > 0 -> "+$change in 30 days"
+                    change < 0 -> "$change in 30 days"
+                    else -> "Level up to grow it"
+                },
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(bottom = 10.dp),
             )
-            MuscleGroup.values().forEach { g ->
-                val v = s.byGroup[g] ?: 0
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${g.emoji} ${g.label}", Modifier.width(130.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    LinearProgressIndicator(
-                        progress = { v / 100f },
-                        modifier = Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)),
-                        color = Accent.violet,
-                    )
-                    Text("$v", Modifier.width(36.dp), textAlign = TextAlign.End, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                }
+        }
+        Text(
+            "How far up each exercise's ladder you are, counting reps within your level. The top of every ladder is 100.",
+            style = MaterialTheme.typography.bodySmall, color = mutedText,
+        )
+        val ink = LocalContentColor.current
+        MuscleGroup.values().forEach { g ->
+            val v = s.byGroup[g] ?: 0
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(g.label, Modifier.width(110.dp), style = MaterialTheme.typography.bodySmall)
+                LinearProgressIndicator(
+                    progress = { v / 100f },
+                    modifier = Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)),
+                    color = ink, trackColor = ink.copy(alpha = 0.2f), drawStopIndicator = {},
+                )
+                Text("$v", Modifier.width(36.dp), textAlign = TextAlign.End, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

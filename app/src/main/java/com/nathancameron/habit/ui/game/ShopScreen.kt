@@ -42,7 +42,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nathancameron.habit.domain.game.Freezes
 import com.nathancameron.habit.domain.game.Reward
 import androidx.compose.material3.CardDefaults
-import com.nathancameron.habit.ui.theme.Coral
+import com.nathancameron.habit.ui.theme.Block
+import com.nathancameron.habit.ui.theme.Blocks
+import com.nathancameron.habit.ui.theme.mutedText
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.nathancameron.habit.ui.theme.Sun
 
 @Composable
@@ -63,31 +68,32 @@ fun ShopScreen(gameVm: GameViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Column {
-                Text("Reward shop", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
-                Text("Spend coins on real-life treats you set yourself. You earned them.", style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(8.dp))
-                Text("🪙 ${g.wallet.coins}", fontSize = 34.sp, fontWeight = FontWeight.Black, color = Accent.sun)
+            Text("Reward shop", style = MaterialTheme.typography.headlineMedium)
+            Text("Spend coins on real-life treats you set yourself.", style = MaterialTheme.typography.bodyMedium, color = mutedText)
+        }
+        item {
+            Block(Blocks.sun) {
+                Text("Your coins", style = MaterialTheme.typography.labelLarge, color = mutedText)
+                Text("${g.wallet.coins}", style = MaterialTheme.typography.displayLarge)
+                Text(
+                    "Earn them from habits (4 to 20 by difficulty), main sessions (about 25), keepers (about 7), " +
+                        "the daily word (10), the daily chest (30) and achievements (25).",
+                    style = MaterialTheme.typography.bodySmall, color = mutedText,
+                )
             }
         }
         item { FreezeCard(g.freezeTokens, g.wallet.coins, gameVm::buyFreeze) }
         items(g.rewards, key = { it.id }) { reward ->
             RewardCard(reward, g.wallet.coins, onRedeem = { confirm = reward }, onEdit = { editing = reward })
         }
-        item { TextButton(onClick = { adding = true }) { Text("+ Add reward") } }
-        item {
-            Text(
-                "How you earn: habits 4–20 🪙 by tier · main session ≈25 · keeper ≈7 · walk 2 · word 10 · chest 30 · achievements 25",
-                style = MaterialTheme.typography.labelSmall,
-            )
-        }
+        item { TextButton(onClick = { adding = true }) { Text("+ Add reward", style = MaterialTheme.typography.labelLarge) } }
     }
 
     confirm?.let { r ->
         AlertDialog(
             onDismissRequest = { confirm = null },
             title = { Text("${r.emoji} ${r.name}") },
-            text = { Text("Spend ${r.cost} 🪙 on this?") },
+            text = { Text("Spend ${r.cost} coins on this? Enjoy it, you earned it.") },
             confirmButton = { Button(onClick = { gameVm.redeem(r); confirm = null }) { Text("Redeem") } },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text("Not yet") } },
         )
@@ -105,31 +111,31 @@ fun ShopScreen(gameVm: GameViewModel) {
 @Composable
 private fun RewardCard(reward: Reward, coins: Int, onRedeem: () -> Unit, onEdit: () -> Unit) {
     val affordable = coins >= reward.cost
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(reward.emoji, fontSize = 28.sp)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(reward.name, fontWeight = FontWeight.Bold)
-                    Text("${reward.cost} 🪙", color = Accent.sun, fontWeight = FontWeight.Bold)
-                }
-                TextButton(onClick = onEdit) { Text("Edit") }
+    Block(Blocks.neutral) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(reward.emoji, fontSize = 28.sp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(reward.name, style = MaterialTheme.typography.titleSmall)
+                Text("${reward.cost} coins", style = MaterialTheme.typography.labelLarge, color = Accent.sun)
             }
-            if (affordable) {
-                Button(
-                    onClick = onRedeem,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Coral),
-                ) { Text("Redeem", fontWeight = FontWeight.Bold) }
-            } else {
-                LinearProgressIndicator(
-                    progress = { (coins.coerceAtLeast(0).toFloat() / reward.cost).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                    color = Accent.sun,
-                )
-                Text("${reward.cost - coins.coerceAtLeast(0)} 🪙 to go", style = MaterialTheme.typography.labelSmall)
-            }
+            TextButton(onClick = onEdit) { Text("Edit") }
+        }
+        if (affordable) {
+            Button(
+                onClick = onRedeem,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Blocks.sun.container, contentColor = Blocks.sun.content),
+            ) { Text("Redeem", style = MaterialTheme.typography.titleSmall) }
+        } else {
+            LinearProgressIndicator(
+                progress = { (coins.coerceAtLeast(0).toFloat() / reward.cost).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                color = Blocks.sun.container,
+                trackColor = MaterialTheme.colorScheme.surface,
+                drawStopIndicator = {},
+            )
+            Text("${reward.cost - coins.coerceAtLeast(0)} coins to go", style = MaterialTheme.typography.labelSmall, color = mutedText)
         }
     }
 }
@@ -150,16 +156,20 @@ private fun RewardDialog(
         title = { Text(if (reward == null) "New reward" else "Edit reward") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                AppTextField(value = name, onValueChange = { name = it }, label = { Text("Reward") }, singleLine = true)
+                AppTextField(
+                    value = name, onValueChange = { name = it }, label = { Text("Reward") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+                )
                 AppTextField(value = emoji, onValueChange = { emoji = it.take(4) }, label = { Text("Emoji") }, singleLine = true)
                 AppTextField(
                     value = cost,
                     onValueChange = { cost = it.filter(Char::isDigit).take(6) },
                     label = { Text("Cost in coins") },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    onImeAction = { if (name.isNotBlank() && (costValue ?: 0) > 0) onSave(name, emoji, costValue ?: 1) },
                 )
-                Text("Tip: a main session pays about 25 coins, so 400 ≈ two weeks of steady work.", style = MaterialTheme.typography.labelSmall)
+                Text("A main session pays about 25 coins, so 400 is roughly two weeks of steady work.", style = MaterialTheme.typography.labelSmall)
                 if (onDelete != null) TextButton(onClick = onDelete) { Text("Delete reward", color = Accent.coral) }
             }
         },
@@ -172,30 +182,25 @@ private fun RewardDialog(
 
 @Composable
 private fun FreezeCard(held: Int, coins: Int, onBuy: () -> Unit) {
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFFDDF1FF)),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("🧊", fontSize = 28.sp)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Streak freeze", fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color(0xFF0B3B5C))
-                    Text(
-                        "Used automatically on a day you miss. Holding $held/${Freezes.MAX_HELD}.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = androidx.compose.ui.graphics.Color(0xFF0B3B5C),
-                    )
-                }
-            }
-            Button(
+    // Freezes protect the streak, so they live in the streak's colour.
+    Block(Blocks.coral) {
+        Text("Streak freeze", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Covers a day you miss, automatically. You hold $held of ${Freezes.MAX_HELD}.",
+            style = MaterialTheme.typography.bodyMedium, color = mutedText,
+        )
+        val ink = LocalContentColor.current
+        when {
+            held >= Freezes.MAX_HELD -> Text("Fully stocked", style = MaterialTheme.typography.labelLarge)
+            coins < Freezes.PRICE -> Text(
+                "Costs ${Freezes.PRICE} coins. ${Freezes.PRICE - coins} more to go.",
+                style = MaterialTheme.typography.labelLarge,
+            )
+            else -> Button(
                 onClick = onBuy,
-                enabled = held < Freezes.MAX_HELD && coins >= Freezes.PRICE,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(if (held >= Freezes.MAX_HELD) "Fully stocked" else "Buy for ${Freezes.PRICE} 🪙", fontWeight = FontWeight.Bold)
-            }
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ink, contentColor = Blocks.coral.container),
+            ) { Text("Buy freeze for ${Freezes.PRICE} coins", style = MaterialTheme.typography.titleSmall) }
         }
     }
 }

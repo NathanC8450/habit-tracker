@@ -5,7 +5,9 @@ import android.graphics.Canvas
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.nathancameron.habit.HabitApp
@@ -94,8 +96,7 @@ class ScreenshotTest {
                 runCatching { clickText(tab); shot("${tab.lowercase()}-$suffix") }
             }
             runCatching { clickText("Today"); settle(3000); shot("today2-$suffix") }
-            runCatching { clickText("Me"); settle(); compose.onAllNodes(hasText("Settings"))[0].performScrollTo().performClick(); shot("settings-$suffix") }
-            runCatching { clickText("Done"); clickText("Today"); settle(); compose.onAllNodes(hasText("Start session", substring = true))[0].performClick(); shot("session-$suffix") }
+
             File(outDir, "log-$suffix.txt").writeText(
                 ShadowLog.getLogs().filter { it.type >= android.util.Log.WARN }
                     .joinToString("\n") { "${it.tag}: ${it.msg} ${it.throwable?.stackTraceToString()?.take(1500) ?: ""}" },
@@ -120,6 +121,29 @@ class ScreenshotTest {
     }
 
     @Test fun tabsLight() = tour("light")
+
+    /** A workout in progress, and Settings, in both themes. */
+    private fun inner(suffix: String) {
+        seed()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario = it
+            settle(3000)
+            compose.onAllNodes(hasText("Start session", substring = true))[0].performClick()
+            shot("session-$suffix")
+            compose.onAllNodes(hasScrollAction())[0].performScrollToIndex(3)
+            shot("session2-$suffix")
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario = it
+            settle(3000)
+            clickText("Me"); settle()
+            compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Settings"))
+            clickText("Settings")
+            shot("settings-$suffix")
+        }
+    }
+
+    @Test fun innerLight() = inner("light")
+
+    @Test @Config(qualifiers = "+night") fun innerDark() = inner("dark")
 
     @Test @Config(qualifiers = "+night") fun tabsDark() = tour("dark")
 
