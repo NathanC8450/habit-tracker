@@ -34,13 +34,18 @@ class AppContainer(app: Application) {
     val backup = BackupManager(app, database, workoutRepository, gameRepository)
 }
 
-class HabitApp : Application() {
+open class HabitApp : Application() {
     lateinit var container: AppContainer
         private set
 
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        startBackground()
+    }
+
+    /** Reminders and widget scheduling. Screenshot tests skip this (no WorkManager there). */
+    protected open fun startBackground() {
         container.appScope.launch {
             ReminderScheduler.schedule(this@HabitApp, container.settingsRepository.reminderTime(), replace = false)
             HabitReminders.sync(this@HabitApp, container.gameService.habits())

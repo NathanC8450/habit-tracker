@@ -81,6 +81,10 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    // Screenshot tests: render real screens under Robolectric and save PNGs for design review.
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 
 // Robolectric normally downloads its Android jars itself at test time, which can fail on CI runners.
@@ -98,5 +102,6 @@ val copyRobolectricJars by tasks.registering(Copy::class) {
 tasks.withType<Test>().configureEach {
     dependsOn(copyRobolectricJars)
     systemProperty("robolectric.dependency.dir", robolectricJarDir.get().asFile.absolutePath)
+    systemProperty("screens.dir", layout.buildDirectory.dir("screens").get().asFile.absolutePath)
     doFirst { logger.lifecycle("Robolectric jars: " + robolectricJarDir.get().asFile.list()?.joinToString()) }
 }
