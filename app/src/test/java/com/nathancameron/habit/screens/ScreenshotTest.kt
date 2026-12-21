@@ -127,6 +127,8 @@ class ScreenshotTest {
         seed()
         ActivityScenario.launch(MainActivity::class.java).use { scenario = it
             settle(3000)
+            // Today's first load doesn't finish under Robolectric; a tab round trip refreshes it.
+            clickText("Play"); settle(); clickText("Today"); settle(3000)
             compose.onAllNodes(hasText("Start session", substring = true))[0].performClick()
             shot("session-$suffix")
             compose.onAllNodes(hasScrollAction())[0].performScrollToIndex(3)
