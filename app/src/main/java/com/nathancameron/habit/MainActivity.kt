@@ -119,6 +119,8 @@ class MainActivity : ComponentActivity() {
                 val current = route
                 if (current != null && current != TABS && current != SETUP) BackHandler(onBack = goTabs)
 
+                // Paint the theme's background behind every route (setup has no Scaffold of its own).
+                androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
                 when {
                     current == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     current == SETUP -> OnboardingScreen(
@@ -186,6 +188,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                }
                 // Over everything: level-ups, achievements and chests as dialogs; small wins as snackbars.
                 CelebrationHost(c.celebrations) { text -> snackbar.showSnackbar(text) }
                 LaunchedEffect(route) { if (route == TABS) profile = c.gameService.profile() }
