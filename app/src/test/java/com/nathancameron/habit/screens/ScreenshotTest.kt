@@ -18,7 +18,9 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import android.os.Looper
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -41,8 +43,21 @@ class ScreenshotTest {
 
     private val outDir = File(System.getProperty("screens.dir") ?: "build/screens").apply { mkdirs() }
 
+    /**
+     * The app has looping animations, so Compose never goes idle on its own. Freeze the clock and
+     * step it by hand, letting Room's background threads and the main looper catch up between steps.
+     */
+    private fun settle(ms: Long = 1500) {
+        compose.mainClock.autoAdvance = false
+        repeat((ms / 100).toInt()) {
+            Thread.sleep(40)
+            shadowOf(Looper.getMainLooper()).idle()
+            compose.mainClock.advanceTimeBy(100)
+        }
+    }
+
     private fun shot(name: String) {
-        compose.waitForIdle()
+        settle()
         val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
         File(outDir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -65,7 +80,7 @@ class ScreenshotTest {
     private fun tour(suffix: String) {
         seed()
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.waitUntil(10_000) { compose.onAllNodes(hasText("Today")).fetchSemanticsNodes().isNotEmpty() }
+            settle(3000)
             shot("today-$suffix")
             for (tab in listOf("Play", "Progress", "Shop", "Me")) {
                 runCatching { clickText(tab); shot("${tab.lowercase()}-$suffix") }
@@ -75,14 +90,14 @@ class ScreenshotTest {
 
     @Test fun onboardingLight() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.waitForIdle(); Thread.sleep(300); compose.waitForIdle()
+            settle(3000)
             shot("setup-light")
         }
     }
 
     @Test @Config(qualifiers = "+night") fun onboardingDark() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.waitForIdle(); Thread.sleep(300); compose.waitForIdle()
+            settle(3000)
             shot("setup-dark")
         }
     }
