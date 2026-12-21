@@ -30,7 +30,7 @@ class GuideAndBonusTest {
     @Test fun keeperRestStaysBrisk() {
         assertEquals(45, Program.restSecondsFor(SessionKind.KEEPER, "goblet_box_squat"))
         assertEquals(90, Program.restSecondsFor(SessionKind.MAIN, "goblet_box_squat"))
-        assertEquals(60, Program.restSecondsFor(SessionKind.BONUS, "db_curl"))
+        assertEquals(75, Program.restSecondsFor(SessionKind.BONUS, "db_curl"))
     }
 
     @Test fun armDayIsABonusWithArmExercises() {

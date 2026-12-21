@@ -104,7 +104,7 @@ private fun StatsCard(s: Stats, totalXp: Int) {
         "📅" to "${s.weekStreak}w streak",
         "🎁" to "${s.chests} chests",
     )
-    Card(Modifier.fillMaxWidth()) {
+    com.nathancameron.habit.ui.theme.Block(com.nathancameron.habit.ui.theme.Blocks.neutral, padding = 0.dp) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items.chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth()) {

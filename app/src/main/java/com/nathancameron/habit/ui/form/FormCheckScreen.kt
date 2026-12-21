@@ -353,7 +353,7 @@ private fun SummaryView(
         Text("Form score out of 100", style = MaterialTheme.typography.bodyMedium)
         Text(
             "${summary.fullReps} full rep${if (summary.fullReps == 1) "" else "s"}" +
-                if (summary.halfReps > 0) " · ${summary.halfReps} half rep${if (summary.halfReps == 1) "" else "s"}" else "",
+                if (summary.halfReps > 0) ", ${summary.halfReps} half rep${if (summary.halfReps == 1) "" else "s"}" else "",
             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
         )
         Text(summary.tip, style = MaterialTheme.typography.bodyLarge)

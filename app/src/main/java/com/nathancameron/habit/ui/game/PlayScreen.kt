@@ -78,7 +78,7 @@ private fun WordCard(day: WordDay, vm: GameViewModel) {
     val scope = rememberCoroutineScope()
     val keyboard = WordGame.keyboard(day)
 
-    Card(Modifier.fillMaxWidth()) {
+    com.nathancameron.habit.ui.theme.Block(com.nathancameron.habit.ui.theme.Blocks.neutral, padding = 0.dp) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("🔤 Daily word", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
             Text(
@@ -146,7 +146,7 @@ private fun WordCard(day: WordDay, vm: GameViewModel) {
                         }
                     }
                 }
-                Text("Solve it: up to +60 XP, +10 🪙. Just playing still pays.", style = MaterialTheme.typography.labelSmall)
+                Text("Solve it for up to +${WordGame.BEST_XP} XP and +${WordGame.SOLVE_COINS} coins. A failed game still pays +${WordGame.PLAY_XP} XP and +${WordGame.PLAY_COINS} coins.", style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -166,7 +166,7 @@ private val MOODS = listOf("😣", "😕", "😐", "🙂", "😄")
 private fun CheckInCard(savedMood: Int?, savedText: String?, onSave: (Int, String) -> Unit) {
     var mood by remember(savedMood) { mutableIntStateOf(savedMood ?: 0) }
     var text by remember(savedText) { mutableStateOf(savedText ?: "") }
-    Card(Modifier.fillMaxWidth()) {
+    com.nathancameron.habit.ui.theme.Block(com.nathancameron.habit.ui.theme.Blocks.neutral, padding = 0.dp) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("📝 Evening check-in", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
             Text("How did today feel?", style = MaterialTheme.typography.bodySmall)

@@ -34,7 +34,7 @@ fun GuideContent(guide: ExerciseGuide, compact: Boolean = false) {
         Row {
             OutlinedButton(onClick = { uri.openUri(guide.youtubeUrl) }) { Text("▶ Watch on YouTube") }
             Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = { uri.openUri(guide.wikiHowUrl) }) { Text("📖 wikiHow") }
+            OutlinedButton(onClick = { uri.openUri(guide.wikiHowUrl) }) { Text("Read on wikiHow") }
         }
     }
 }

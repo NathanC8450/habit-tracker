@@ -155,7 +155,7 @@ private fun WalkStrip(
     walked: Set<java.time.LocalDate>,
     onToggle: (java.time.LocalDate, Boolean) -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
+    com.nathancameron.habit.ui.theme.Block(com.nathancameron.habit.ui.theme.Blocks.neutral, padding = 0.dp) {
         Column(Modifier.padding(16.dp)) {
             Text("🐕 Dog walks: tap a day to tick it", fontWeight = FontWeight.Bold)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(top = 8.dp)) {
@@ -182,12 +182,12 @@ private fun WalkStrip(
 private fun SessionCard(detail: SessionDetail, onEdit: (LoggedExercise) -> Unit, onDelete: () -> Unit) {
     val s = detail.session
     val name = Program.allTemplates[s.templateId]?.name ?: s.templateId
-    Card(Modifier.fillMaxWidth()) {
+    com.nathancameron.habit.ui.theme.Block(com.nathancameron.habit.ui.theme.Blocks.neutral, padding = 0.dp) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(sessionEmoji(s.kind) + " " + name, fontWeight = FontWeight.Bold)
-                    Text("${s.date.format(DAY)} · +${s.xp} XP", style = MaterialTheme.typography.bodySmall)
+                    Text("${s.date.format(DAY)}, +${s.xp} XP", style = MaterialTheme.typography.bodySmall)
                 }
                 TextButton(onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             }
@@ -196,8 +196,8 @@ private fun SessionCard(detail: SessionDetail, onEdit: (LoggedExercise) -> Unit,
                 val unit = if (ex?.measure == Measure.SECONDS) "s" else ""
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "${ex?.name ?: e.exerciseId} L${e.level}: ${e.setValues.joinToString("/") { "$it$unit" }} · ${e.effort.name.lowercase()}" +
-                            if (e.jointPain) " · 🦵 pain" else "",
+                        "${ex?.name ?: e.exerciseId} L${e.level}: ${e.setValues.joinToString("/") { "$it$unit" }}, ${e.effort.name.lowercase()}" +
+                            if (e.jointPain) ", joint pain" else "",
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.weight(1f),
                     )

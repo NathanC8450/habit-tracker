@@ -25,7 +25,7 @@ object ExerciseGuides {
 
     val all: Map<String, ExerciseGuide> = mapOf(
         "goblet_box_squat" to ExerciseGuide(
-            type = "Legs · squat (quads & glutes)", restSeconds = 90,
+            type = "Legs: squat (quads and glutes)", restSeconds = 90,
             steps = listOf(
                 "Stand in front of a chair, feet shoulder-width, toes slightly out.",
                 "Hold the dumbbell vertically at your chest (if the level uses one).",
@@ -37,7 +37,7 @@ object ExerciseGuides {
             searchTerm = "goblet box squat",
         ),
         "push_up" to ExerciseGuide(
-            type = "Chest, shoulders & triceps · push", restSeconds = 90,
+            type = "Chest, shoulders and triceps: push", restSeconds = 90,
             steps = listOf(
                 "Hands slightly wider than your shoulders on the counter, sofa or floor.",
                 "Make a straight line from your head to your heels and brace your stomach.",
@@ -49,7 +49,7 @@ object ExerciseGuides {
             searchTerm = "push up",
         ),
         "rdl" to ExerciseGuide(
-            type = "Hamstrings & glutes · hinge", restSeconds = 90,
+            type = "Hamstrings and glutes: hinge", restSeconds = 90,
             steps = listOf(
                 "Stand tall holding the dumbbells in front of your thighs, knees softly bent.",
                 "Push your hips back as if closing a door with your bum, sliding the weights down your legs.",
@@ -61,7 +61,7 @@ object ExerciseGuides {
             searchTerm = "dumbbell romanian deadlift",
         ),
         "db_row" to ExerciseGuide(
-            type = "Upper back & biceps · pull", restSeconds = 75,
+            type = "Upper back and biceps: pull", restSeconds = 75,
             steps = listOf(
                 "Put one hand and knee on a chair or sofa arm, with your back flat.",
                 "Let the dumbbell hang straight down from your shoulder.",
@@ -73,7 +73,7 @@ object ExerciseGuides {
             searchTerm = "one arm dumbbell row",
         ),
         "dead_bug" to ExerciseGuide(
-            type = "Core · anti-extension", restSeconds = 45,
+            type = "Core: anti-extension", restSeconds = 45,
             steps = listOf(
                 "Lie on your back, arms up to the ceiling, knees bent at 90° over your hips.",
                 "Press your lower back into the floor and breathe out.",
@@ -85,7 +85,7 @@ object ExerciseGuides {
             searchTerm = "dead bug exercise",
         ),
         "glute_bridge" to ExerciseGuide(
-            type = "Glutes & hamstrings · bridge", restSeconds = 60,
+            type = "Glutes and hamstrings: bridge", restSeconds = 75,
             steps = listOf(
                 "Lie on your back, knees bent, feet flat and hip-width apart.",
                 "Tuck your ribs down and push through your heels.",
@@ -97,7 +97,7 @@ object ExerciseGuides {
             searchTerm = "glute bridge",
         ),
         "split_squat" to ExerciseGuide(
-            type = "Legs · single-leg (quads & glutes)", restSeconds = 75,
+            type = "Legs: single-leg (quads and glutes)", restSeconds = 75,
             steps = listOf(
                 "Stand in a long split stance with a hand on the wall for balance.",
                 "Keep your torso upright and weight mostly on your front foot.",
@@ -109,7 +109,7 @@ object ExerciseGuides {
             searchTerm = "split squat",
         ),
         "ohp" to ExerciseGuide(
-            type = "Shoulders & triceps · press", restSeconds = 90,
+            type = "Shoulders and triceps: press", restSeconds = 90,
             steps = listOf(
                 "Sit tall (or stand) with the dumbbells at shoulder height, palms forward or facing in.",
                 "Brace your stomach and keep your ribs down.",
@@ -121,7 +121,7 @@ object ExerciseGuides {
             searchTerm = "dumbbell shoulder press",
         ),
         "band_row" to ExerciseGuide(
-            type = "Upper back · pull", restSeconds = 60,
+            type = "Upper back: pull", restSeconds = 75,
             steps = listOf(
                 "Anchor the band at chest height in a closed door (or hold it for pull-aparts).",
                 "Stand tall with your arms straight in front and the band slightly tight.",
@@ -133,7 +133,7 @@ object ExerciseGuides {
             searchTerm = "resistance band row",
         ),
         "side_plank" to ExerciseGuide(
-            type = "Core · obliques (side)", restSeconds = 45,
+            type = "Core: obliques (side)", restSeconds = 45,
             steps = listOf(
                 "Lie on your side with your elbow directly under your shoulder.",
                 "Stack your knees (easier) or feet (harder).",
@@ -145,7 +145,7 @@ object ExerciseGuides {
             searchTerm = "side plank",
         ),
         "wall_sit" to ExerciseGuide(
-            type = "Legs · isometric (quads)", restSeconds = 60,
+            type = "Legs: isometric (quads)", restSeconds = 60,
             steps = listOf(
                 "Stand with your back against a wall, feet about 50 cm out.",
                 "Slide down until your knees are bent (higher is easier).",
@@ -153,11 +153,11 @@ object ExerciseGuides {
                 "Hold, then stand up by walking your hands up your thighs.",
             ),
             dos = listOf("Stay high if your knees complain", "Spread your weight through your whole foot", "Breathe through it"),
-            donts = listOf("Don't let your knees go past your toes", "Don't let your knees cave in", "Don't go below parallel"),
+            donts = listOf("Don't let your knees drift forward off your ankles", "Don't let your knees cave in", "Don't go below parallel"),
             searchTerm = "wall sit",
         ),
         "bird_dog" to ExerciseGuide(
-            type = "Core · stability (back-friendly)", restSeconds = 45,
+            type = "Core: stability (back-friendly)", restSeconds = 45,
             steps = listOf(
                 "Start on hands and knees, with hands under shoulders and knees under hips.",
                 "Brace your stomach as if you're about to be poked.",
@@ -181,7 +181,7 @@ object ExerciseGuides {
             searchTerm = "calf raise",
         ),
         "db_curl" to ExerciseGuide(
-            type = "Biceps · isolation", restSeconds = 60,
+            type = "Biceps: isolation", restSeconds = 75,
             steps = listOf(
                 "Stand tall with a dumbbell in each hand, palms facing forward.",
                 "Pin your elbows to your sides.",
@@ -193,7 +193,7 @@ object ExerciseGuides {
             searchTerm = "dumbbell bicep curl",
         ),
         "hammer_curl" to ExerciseGuide(
-            type = "Biceps & forearms · isolation", restSeconds = 60,
+            type = "Biceps and forearms: isolation", restSeconds = 75,
             steps = listOf(
                 "Hold the dumbbells by your sides with thumbs pointing forward.",
                 "Keep your elbows by your ribs.",
@@ -205,7 +205,7 @@ object ExerciseGuides {
             searchTerm = "dumbbell hammer curl",
         ),
         "overhead_tri_ext" to ExerciseGuide(
-            type = "Triceps · isolation (long head)", restSeconds = 75,
+            type = "Triceps: isolation (long head)", restSeconds = 75,
             steps = listOf(
                 "Sit with your back supported and hold one dumbbell overhead with both hands cupping one end.",
                 "Point your elbows forward and keep them fairly close.",
@@ -217,7 +217,7 @@ object ExerciseGuides {
             searchTerm = "seated overhead dumbbell tricep extension",
         ),
         "close_grip_push_up" to ExerciseGuide(
-            type = "Triceps & chest · push", restSeconds = 75,
+            type = "Triceps and chest: push", restSeconds = 75,
             steps = listOf(
                 "Place your hands shoulder-width apart (narrower than a normal push-up).",
                 "Make a straight line from your head to your heels.",
@@ -229,7 +229,7 @@ object ExerciseGuides {
             searchTerm = "close grip push up",
         ),
         "floor_tri_ext" to ExerciseGuide(
-            type = "Triceps · isolation", restSeconds = 60,
+            type = "Triceps: isolation", restSeconds = 75,
             steps = listOf(
                 "Lie on your back holding the dumbbells above your chest, palms facing each other.",
                 "Keep your upper arms still and pointing at the ceiling.",

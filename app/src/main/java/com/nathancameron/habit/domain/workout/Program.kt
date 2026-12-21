@@ -174,7 +174,7 @@ object Program {
         ),
         Exercise(
             id = "wall_sit", name = "Wall sit", measure = Measure.SECONDS, sets = 2, perSide = false,
-            jointNote = "Stay high: knees at about 60–90°, never past your toes.",
+            jointNote = "Slide down only as far as is comfortable, no lower than thighs parallel. Keep your knees over your ankles.",
             levels = listOf(
                 lv(1, "High wall sit", "Thighs above parallel", 20, 40),
                 lv(2, "Parallel wall sit", "Thighs parallel to the floor", 20, 45),
@@ -290,7 +290,11 @@ object Program {
     fun setsFor(template: SessionTemplate, exercise: Exercise): Int =
         if (template.kind == SessionKind.KEEPER) minOf(2, exercise.sets) else exercise.sets
 
-    /** Default rest between sets when an exercise has no guide: enough to get your breath and form back. */
+    /**
+     * Default rest between sets when an exercise has no guide. Strength and muscle-building moves rest
+     * 75 to 90 s: a 2024 meta-analysis (Singer et al.) found a small benefit to resting more than 60 s
+     * and none past 90 s. Core, calf and keeper work stays at 45 s on purpose.
+     */
     fun restSecondsFor(kind: SessionKind): Int = if (kind == SessionKind.KEEPER) 45 else 90
 
     /** Rest for one exercise: from its guide, but keepers stay brisk (45 s at most). */

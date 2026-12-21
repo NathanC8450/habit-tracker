@@ -75,7 +75,13 @@ object WordGame {
 
     /** XP and coins when a day finishes: fewer guesses pay more; losing still pays a little for playing. */
     fun reward(day: WordDay): Pair<Int, Int> =
-        if (day.solved) (70 - 10 * day.guesses.size) to 10 else 10 to 2
+        if (day.solved) (70 - 10 * day.guesses.size) to SOLVE_COINS else PLAY_XP to PLAY_COINS
+
+    /** XP for solving on the first guess; each extra guess costs 10. */
+    const val BEST_XP = 60
+    const val SOLVE_COINS = 10
+    const val PLAY_XP = 10
+    const val PLAY_COINS = 2
 
     val ANSWERS: List<String> = """
         ABOUT ABOVE ACTOR ADAPT ADMIT ADOPT ADULT AFTER AGAIN AGENT AGREE AHEAD ALARM ALBUM ALERT

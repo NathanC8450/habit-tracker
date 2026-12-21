@@ -413,7 +413,7 @@ private fun OutcomeDialog(outcome: SessionOutcome, onClose: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 when {
-                    outcome.multiplier >= 2.0 -> Text("Comeback bonus ×2: welcome back!", color = Accent.coral, fontWeight = FontWeight.Bold)
+                    outcome.multiplier >= 2.0 -> Text("Welcome back! Comeback bonus: double XP for this session.", color = Accent.coral, fontWeight = FontWeight.Bold)
                     outcome.multiplier > 1.0 -> Text("Streak bonus ×${"%.2f".format(outcome.multiplier)}", color = Accent.coral)
                 }
                 outcome.outcomes.forEach { o ->

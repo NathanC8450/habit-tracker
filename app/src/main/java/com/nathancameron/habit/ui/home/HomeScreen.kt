@@ -163,7 +163,7 @@ internal fun TonightCard(s: HomeUiState, onStart: (String) -> Unit) {
             val template = t.template
             if (template != null) {
                 Spacer(Modifier.height(10.dp))
-                Text("${template.name} · ~${template.minutes} min", fontWeight = FontWeight.SemiBold)
+                Text("${template.name}, about ${template.minutes} min", fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = { onStart(template.id) },
@@ -184,7 +184,7 @@ internal fun WalkCard(walked: Boolean, onToggle: (Boolean) -> Unit) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("🐕 Dog walk", fontWeight = FontWeight.Bold)
-                Text("20 min · daily cardio · +10 XP", style = MaterialTheme.typography.bodySmall)
+                Text("20 minutes of daily cardio, +${com.nathancameron.habit.domain.game.ActivityType.DOG_WALK.baseXp} XP", style = MaterialTheme.typography.bodySmall)
             }
             FilterChip(selected = walked, onClick = { onToggle(!walked) }, label = { Text(if (walked) "Walked" else "Tick") })
         }

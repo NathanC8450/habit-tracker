@@ -119,7 +119,7 @@ fun ExerciseLibraryScreen(
                 }
             }
             if (!filtering && tonightEntries.isNotEmpty()) {
-                item { SectionTitle("Tonight · ${tonight?.let(ExerciseCatalog::shortName) ?: ""}") }
+                item { SectionTitle("Tonight: ${tonight?.let(ExerciseCatalog::shortName) ?: ""}") }
                 items(tonightEntries, key = { "tonight-" + it.exercise.id }) { ExerciseRow(it) { selectedId = it.exercise.id } }
             }
             if (filtering) {
@@ -144,7 +144,7 @@ private fun SectionTitle(text: String) =
 
 @Composable
 private fun ExerciseRow(c: CatalogEntry, onOpen: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClickLabel = "Open guide", onClick = onOpen)) {
+    com.nathancameron.habit.ui.theme.Block(com.nathancameron.habit.ui.theme.Blocks.neutral, Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).clickable(onClickLabel = "Open guide", onClick = onOpen), padding = 0.dp) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(c.exercise.name, fontWeight = FontWeight.Bold)
@@ -177,19 +177,19 @@ private fun ExerciseDetail(c: CatalogEntry, modifier: Modifier, onPractise: () -
         Demos.forExercise(e.id)?.let { demo ->
             item {
                 DemoView(demo, "Animated demo of ${e.name}. Tap to pause.", height = 220.dp)
-                Text("Moving at the real tempo. The orange dot is the joint doing the work. Tap to pause.", style = MaterialTheme.typography.bodySmall)
+                Text("Moving at the real tempo. The coral dot marks the joint doing the work. Tap to pause.", style = MaterialTheme.typography.bodySmall)
             }
         }
         item {
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+            com.nathancameron.habit.ui.theme.Block(com.nathancameron.habit.ui.theme.Blocks.violet, padding = 0.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val now = e.level(c.level)
-                    Text("You're on level ${c.level} of ${e.maxLevel}", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Black)
-                    Text(now.name, color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("${now.cue} · ${now.min}–${now.max}$unit × ${e.sets} sets", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("You're on level ${c.level} of ${e.maxLevel}", fontWeight = FontWeight.Black)
+                    Text(now.name, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("${now.cue}. ${now.min} to ${now.max}$unit, ${e.sets} sets")
                     Text(
-                        "Rest ${if (rest % 60 == 0) "${rest / 60} min" else "${rest}s"} between sets" + if (e.perSide) " · log your weaker side" else "",
-                        color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodySmall,
+                        "Rest ${if (rest % 60 == 0) "${rest / 60} min" else "${rest}s"} between sets" + if (e.perSide) ", log your weaker side" else "",
+                        style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }
@@ -197,7 +197,7 @@ private fun ExerciseDetail(c: CatalogEntry, modifier: Modifier, onPractise: () -
         if (FormSpecs.forExercise(e.id) != null) {
             item {
                 androidx.compose.material3.Button(onClick = onPractise, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                    Text("🎥 Practise with form check", fontWeight = FontWeight.Bold)
+                    Text("Practise with the camera form check", fontWeight = FontWeight.Bold)
                 }
                 Text(
                     "Prop your phone side-on; the camera counts reps and scores your form. Nothing is recorded.",
@@ -205,10 +205,10 @@ private fun ExerciseDetail(c: CatalogEntry, modifier: Modifier, onPractise: () -
                 )
             }
         }
-        e.jointNote?.let { note -> item { Text("🦵 $note", style = MaterialTheme.typography.bodyMedium) } }
-        c.guide?.let { g -> item { Card(Modifier.fillMaxWidth()) { Box(Modifier.padding(16.dp)) { GuideContent(g) } } } }
+        e.jointNote?.let { note -> item { Text("Joint note: $note", style = MaterialTheme.typography.bodyMedium) } }
+        c.guide?.let { g -> item { com.nathancameron.habit.ui.theme.Block(com.nathancameron.habit.ui.theme.Blocks.neutral, padding = 0.dp) { Box(Modifier.padding(16.dp)) { GuideContent(g) } } } }
         item {
-            Card(Modifier.fillMaxWidth()) {
+            com.nathancameron.habit.ui.theme.Block(com.nathancameron.habit.ui.theme.Blocks.neutral, padding = 0.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Level ladder", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text(
@@ -230,7 +230,7 @@ private fun ExerciseDetail(c: CatalogEntry, modifier: Modifier, onPractise: () -
                                 color = if (done) Accent.mint else MaterialTheme.colorScheme.onSurface)
                             Column(Modifier.weight(1f)) {
                                 Text(l.name, fontWeight = if (current) FontWeight.Black else FontWeight.SemiBold)
-                                Text("${l.cue} · ${l.min}–${l.max}$unit", style = MaterialTheme.typography.bodySmall)
+                                Text("${l.cue}. ${l.min} to ${l.max}$unit", style = MaterialTheme.typography.bodySmall)
                             }
                             if (current) Text("You", fontWeight = FontWeight.Black, color = Accent.violet)
                         }

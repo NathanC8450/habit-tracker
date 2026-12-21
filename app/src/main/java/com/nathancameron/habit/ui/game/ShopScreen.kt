@@ -43,6 +43,8 @@ import com.nathancameron.habit.domain.game.Freezes
 import com.nathancameron.habit.domain.game.Reward
 import androidx.compose.material3.CardDefaults
 import com.nathancameron.habit.ui.theme.Block
+import com.nathancameron.habit.domain.game.Economy
+import com.nathancameron.habit.domain.game.Tier
 import com.nathancameron.habit.ui.theme.Blocks
 import com.nathancameron.habit.ui.theme.mutedText
 import androidx.compose.material3.LocalContentColor
@@ -76,8 +78,7 @@ fun ShopScreen(gameVm: GameViewModel) {
                 Text("Your coins", style = MaterialTheme.typography.labelLarge, color = mutedText)
                 Text("${g.wallet.coins}", style = MaterialTheme.typography.displayLarge)
                 Text(
-                    "Earn them from habits (4 to 20 by difficulty), main sessions (about 25), keepers (about 7), " +
-                        "the daily word (10), the daily chest (30) and achievements (25).",
+                    earnLine(),
                     style = MaterialTheme.typography.bodySmall, color = mutedText,
                 )
             }
@@ -169,7 +170,7 @@ private fun RewardDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     onImeAction = { if (name.isNotBlank() && (costValue ?: 0) > 0) onSave(name, emoji, costValue ?: 1) },
                 )
-                Text("A main session pays about 25 coins, so 400 is roughly two weeks of steady work.", style = MaterialTheme.typography.labelSmall)
+                Text("For scale: a typical day of habits, quests and a workout pays about 60 to 100 coins, so 400 is about a week of steady effort.", style = MaterialTheme.typography.labelSmall)
                 if (onDelete != null) TextButton(onClick = onDelete) { Text("Delete reward", color = Accent.coral) }
             }
         },
@@ -203,4 +204,14 @@ private fun FreezeCard(held: Int, coins: Int, onBuy: () -> Unit) {
             ) { Text("Buy freeze for ${Freezes.PRICE} coins", style = MaterialTheme.typography.titleSmall) }
         }
     }
+}
+
+/** How coins are earned, worked out from the real rules so the copy can't drift from them. */
+private fun earnLine(): String {
+    val main = com.nathancameron.habit.domain.game.Economy.workoutCoins(com.nathancameron.habit.domain.game.ActivityType.MAIN_SESSION.baseXp)
+    val keeper = com.nathancameron.habit.domain.game.Economy.workoutCoins(com.nathancameron.habit.domain.game.ActivityType.KEEPER.baseXp)
+    val word = com.nathancameron.habit.domain.game.WordGame.SOLVE_COINS
+    return "Habits pay ${Tier.LIGHT.coins} to ${Tier.HEAVY.coins} by difficulty. A main session pays $main or more with a streak, " +
+        "a keeper $keeper or more, a dog walk ${Economy.WALK_COINS}, the daily check-in ${Economy.CHECKIN_COINS}, " +
+        "the daily word up to $word, the daily chest ${Economy.CHEST_COINS} and each achievement ${Economy.ACHIEVEMENT_COINS}."
 }

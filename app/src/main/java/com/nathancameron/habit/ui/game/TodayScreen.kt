@@ -31,6 +31,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.nathancameron.habit.ui.theme.AppTextField
 import com.nathancameron.habit.ui.theme.Block
+import com.nathancameron.habit.domain.game.ActivityType
 import com.nathancameron.habit.ui.theme.Blocks
 import com.nathancameron.habit.ui.theme.mutedText
 import androidx.compose.foundation.border
@@ -368,7 +369,7 @@ private fun WalkBlock(walked: Boolean, steps: Long?, onToggle: (Boolean) -> Unit
             Column(Modifier.weight(1f)) {
                 Text("Dog walk", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (steps != null) "%,d steps today. Walk counts as cardio, +10 XP".format(steps) else "20 minutes of daily cardio, +10 XP",
+                    if (steps != null) "%,d steps today. The walk counts as cardio: +%d XP, +%d coins".format(steps, ActivityType.DOG_WALK.baseXp, Economy.WALK_COINS) else "20 minutes of daily cardio: +${ActivityType.DOG_WALK.baseXp} XP, +${Economy.WALK_COINS} coins",
                     style = MaterialTheme.typography.bodySmall, color = mutedText,
                 )
             }
@@ -469,7 +470,7 @@ private fun Stepper(label: String, value: String, onMinus: () -> Unit, onPlus: (
 private fun BonusBlock(onStart: (String) -> Unit) {
     Block(Blocks.neutral) {
         Text("Extra sessions", style = MaterialTheme.typography.titleMedium)
-        Text("Optional, +60 XP each. They don't replace tonight's session.", style = MaterialTheme.typography.bodySmall, color = mutedText)
+        Text("Optional, about +${ActivityType.BONUS.baseXp} XP each. They don't replace tonight's session.", style = MaterialTheme.typography.bodySmall, color = mutedText)
         Program.bonuses.forEach { t ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

@@ -47,7 +47,7 @@ fun HealthConnectCard(health: HealthData) {
     LaunchedEffect(refresh) { granted = health.granted() }
     val request = rememberHealthPermissionRequest(health) { refresh++ }
 
-    Card(Modifier.fillMaxWidth()) {
+    com.nathancameron.habit.ui.theme.Block(com.nathancameron.habit.ui.theme.Blocks.neutral, padding = 0.dp) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Health Connect", fontWeight = FontWeight.Bold)
             Text(

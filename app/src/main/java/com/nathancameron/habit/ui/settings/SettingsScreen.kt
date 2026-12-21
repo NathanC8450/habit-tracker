@@ -86,7 +86,7 @@ fun SettingsScreen(
                 }
             }
             item {
-                Card(Modifier.fillMaxWidth()) {
+                com.nathancameron.habit.ui.theme.Block(com.nathancameron.habit.ui.theme.Blocks.neutral, padding = 0.dp) {
                     Column(Modifier.padding(16.dp)) {
                         Text("Evening reminder", fontWeight = FontWeight.Bold)
                         Text(
@@ -138,7 +138,7 @@ private fun BackupCard(backup: BackupManager) {
         confirmRestore = uri
     }
 
-    Card(Modifier.fillMaxWidth()) {
+    com.nathancameron.habit.ui.theme.Block(com.nathancameron.habit.ui.theme.Blocks.neutral, padding = 0.dp) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Backup & export", fontWeight = FontWeight.Bold)
             Text(

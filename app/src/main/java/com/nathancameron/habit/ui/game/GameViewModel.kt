@@ -124,14 +124,14 @@ class GameViewModel(
         val saved = game.applyFreezes()
         if (saved.isNotEmpty()) {
             val days = saved.joinToString { it.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()) }
-            celebrations.emit(Celebration.Toast("🧊 Streak freeze covered $days. Your streak is safe!"))
+            celebrations.emit(Celebration.Toast("A streak freeze covered $days. Your streak is safe."))
         }
     }
 
     fun buyFreeze() = viewModelScope.launch {
         when (val r = game.buyFreeze()) {
-            is FreezeResult.Bought -> afterAction("🧊 Freeze ready (${r.held}/${Freezes.MAX_HELD}). A missed day won't break your streak.")
-            is FreezeResult.NotEnough -> celebrations.emit(Celebration.Toast("${r.short} more 🪙 for a freeze"))
+            is FreezeResult.Bought -> afterAction("Freeze ready (${r.held}/${Freezes.MAX_HELD}). A missed day won't break your streak.")
+            is FreezeResult.NotEnough -> celebrations.emit(Celebration.Toast("${r.short} more coins for a freeze"))
             FreezeResult.AtMax -> celebrations.emit(Celebration.Toast("You're holding the max of ${Freezes.MAX_HELD} freezes"))
         }
     }
@@ -159,7 +159,7 @@ class GameViewModel(
         }
         val r = game.checkHabit(row.habit.id) ?: return@launch
         when {
-            r.xp > 0 -> afterAction("${row.habit.emoji} +${r.xp} XP  +${row.habit.tier.coins} 🪙")
+            r.xp > 0 -> afterAction("${row.habit.name} done: +${r.xp} XP, +${row.habit.tier.coins} coins")
             !r.completed -> celebrations.emit(Celebration.Toast("${row.habit.emoji} ${r.count}/${r.target}"))
         }
     }
@@ -196,7 +196,7 @@ class GameViewModel(
         if (result is GuessResult.Rejected) return result.reason
         val day = (result as GuessResult.Accepted).day
         if (day.finished) {
-            afterAction(if (day.solved) "Solved in ${day.guesses.size}! 🎉" else "The word was ${day.answer}. Tomorrow's a new one.")
+            afterAction(if (day.solved) "Solved in ${day.guesses.size}!" else "The word was ${day.answer}. Tomorrow's a new one.")
         }
         return null
     }
@@ -212,8 +212,8 @@ class GameViewModel(
 
     fun redeem(reward: Reward) = viewModelScope.launch {
         when (val r = game.redeem(reward.id)) {
-            is RedeemResult.Redeemed -> afterAction("${reward.emoji} Enjoy it, you earned it! ${r.coinsLeft} 🪙 left")
-            is RedeemResult.NotEnough -> celebrations.emit(Celebration.Toast("${r.short} more 🪙 to go"))
+            is RedeemResult.Redeemed -> afterAction("${reward.name} redeemed. Enjoy it, you earned it. ${r.coinsLeft} coins left")
+            is RedeemResult.NotEnough -> celebrations.emit(Celebration.Toast("${r.short} more coins to go"))
             null -> Unit
         }
     }
