@@ -68,6 +68,8 @@ dependencies {
 
     // Health Connect: on-device health data shared with Samsung Health, Google Health / Fitbit.
     implementation(libs.androidx.health.connect)
+    // Health Connect pulls in Guava's empty ListenableFuture stub, which hides the real class CameraX needs.
+    implementation("com.google.guava:guava:33.3.1-android")
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     implementation(libs.androidx.room.runtime)
