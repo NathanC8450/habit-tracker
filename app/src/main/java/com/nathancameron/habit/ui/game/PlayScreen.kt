@@ -101,7 +101,7 @@ private fun WordCard(day: WordDay, vm: GameViewModel) {
                             LetterState.HIT -> HitColor
                             LetterState.PRESENT -> PresentColor
                             LetterState.MISS -> MissColor
-                            null -> MaterialTheme.colorScheme.surfaceVariant
+                            null -> MaterialTheme.colorScheme.surface
                         }
                         Box(
                             Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(bg),
@@ -133,14 +133,14 @@ private fun WordCard(day: WordDay, vm: GameViewModel) {
                                 LetterState.HIT -> HitColor
                                 LetterState.PRESENT -> PresentColor
                                 LetterState.MISS -> MissColor
-                                null -> MaterialTheme.colorScheme.surfaceVariant
+                                null -> MaterialTheme.colorScheme.surface
                             }
                             Key(c.toString(), 1f, bg) {
                                 error = null
                                 if (input.length < WordGame.LENGTH) input += c
                             }
                         }
-                        if (r == 2) Key("⌫", 1.6f, MaterialTheme.colorScheme.surfaceVariant) {
+                        if (r == 2) Key("⌫", 1.6f, MaterialTheme.colorScheme.surface) {
                             error = null
                             input = input.dropLast(1)
                         }
@@ -177,7 +177,7 @@ private fun CheckInCard(savedMood: Int?, savedText: String?, onSave: (Int, Strin
                         Modifier
                             .size(48.dp)
                             .clip(RoundedCornerShape(24.dp))
-                            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
                             .clickable { mood = i + 1 },
                         contentAlignment = Alignment.Center,
                     ) { Text(e, fontSize = 24.sp) }

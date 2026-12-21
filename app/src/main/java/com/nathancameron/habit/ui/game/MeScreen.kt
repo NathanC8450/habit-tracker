@@ -100,8 +100,8 @@ private fun StatsCard(s: Stats, totalXp: Int) {
         "🐕" to "${s.walks} walks",
         "✅" to "${s.habitChecks} habits",
         "🔤" to "${s.wordsSolved} words",
-        "🔥" to "best ${s.longestStreak}d",
-        "📅" to "${s.weekStreak}w streak",
+        "🔥" to "${s.longestStreak}-day best",
+        "📅" to "${s.weekStreak}-week run",
         "🎁" to "${s.chests} chests",
     )
     com.nathancameron.habit.ui.theme.Block(com.nathancameron.habit.ui.theme.Blocks.neutral, padding = 0.dp) {
