@@ -30,7 +30,7 @@ data class Habit(
 ) {
     val isDaily: Boolean get() = perWeek >= 7
     val scheduleLabel: String get() = buildString {
-        append(if (isDaily) "Daily" else "${perWeek}× a week")
+        append(if (isDaily) "Daily" else "$perWeek times a week")
         if (target > 1) append(", $target times a day")
     }
 }

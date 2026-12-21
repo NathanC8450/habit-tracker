@@ -75,7 +75,7 @@ class FlexibleHabitTest {
         assertEquals(1, h.target)
         assertEquals(24 * 60 - 30, h.reminderMinute)
         assertEquals("Daily", h.scheduleLabel)
-        assertEquals("3× a week · 8× a day", h.copy(perWeek = 3, target = 8).scheduleLabel)
+        assertEquals("3 times a week, 8 times a day", h.copy(perWeek = 3, target = 8).scheduleLabel)
     }
 
     @Test fun heavyQuestCountsCompletedHeavyHabits() = runBlocking {

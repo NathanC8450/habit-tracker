@@ -203,7 +203,7 @@ private fun HabitRateRow(r: HabitRate) {
             color = if (r.percent >= 80) Accent.mint else if (r.percent >= 50) Accent.sun else Accent.coral,
             trackColor = MaterialTheme.colorScheme.surface, drawStopIndicator = {},
         )
-        Text("${r.done} of ${r.expected}" + if (r.habit.isDaily) " days" else " (${r.habit.perWeek}× a week)", style = MaterialTheme.typography.labelSmall)
+        Text("${r.done} of ${r.expected}" + if (r.habit.isDaily) " days" else " (${r.habit.perWeek} times a week)", style = MaterialTheme.typography.labelSmall)
     }
 }
 
