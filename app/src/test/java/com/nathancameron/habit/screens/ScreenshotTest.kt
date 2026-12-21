@@ -61,6 +61,7 @@ class ScreenshotTest {
     }
 
     private fun shot(name: String) {
+        println("SHOT start $name")
         settle()
         // Draw the window ourselves: captureToImage waits on PixelCopy, which never answers here.
         var drawn: Bitmap? = null
@@ -129,14 +130,17 @@ class ScreenshotTest {
             settle(3000)
             // Today's first load doesn't finish under Robolectric; a tab round trip refreshes it.
             clickText("Play"); settle(); clickText("Today"); settle(3000)
+            println("STEP click start session")
             compose.onAllNodes(hasText("Start session", substring = true))[0].performClick()
+            println("STEP clicked")
             shot("session-$suffix")
+            println("STEP scroll")
             compose.onAllNodes(hasScrollAction())[0].performScrollToIndex(3)
             shot("session2-$suffix")
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario = it
             settle(3000)
-            clickText("Me"); settle()
+            println("STEP settings"); clickText("Me"); settle()
             compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Settings"))
             clickText("Settings")
             shot("settings-$suffix")
