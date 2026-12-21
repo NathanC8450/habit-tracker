@@ -1,4 +1,4 @@
-# Habit app (v0.4)
+# Habit app (v0.5)
 
 Android-first, offline-first. Kotlin · Jetpack Compose · Room · WorkManager. A gamified habit app: habits, a strength workout plan, daily quests, a daily word game, check-ins and a reward shop. The spending tracker plugs in later.
 
@@ -66,3 +66,15 @@ Not needed yet. See [docs/BACKEND-ON-THE-PI.md](docs/BACKEND-ON-THE-PI.md) for w
 - Widget colour per tonight's kind; a "tick walk" button on the widget.
 - Room migration test (`MigrationTestHelper`) once the v1/v2 schema JSONs are exported by a first build.
 - Sync to the Pi backend (see docs).
+
+## v0.5: form check and guidance
+- **Live camera form check** (Today → workout → "🎥 Check my form", or Practise from the exercise library). On-device ML Kit pose detection; frames are analysed and discarded, never recorded or uploaded.
+  - Counts full and half reps and scores each one out of 100, for box squat, push-ups, close-grip push-ups, curls, hammer curls, overhead press, glute bridge and RDL.
+  - Faults: depth/range, lowering too fast, torso lean, hip sag, curl swing and elbow drift, bridge pause, RDL turning into a squat, and **joint lockout** (for hypermobility).
+  - Spoken cues, a skeleton overlay, a set summary with the main thing to fix, and reps and score logged straight to the chosen set. The form score is stored per exercise (DB v5).
+- **Animated demos** for all 18 exercises: original stick-figure animation from joint angles, at the real tempo, with the working joint highlighted. Tap to pause; still image if animations are turned off on the phone.
+- **Swaps:** change an exercise for one workout (missing kit, no space, sore joint).
+- **Warm-ups** matched to the session's muscle groups, ticked off as you go.
+- **Strength Score** (0–100) per muscle group and overall, with the 30-day change, plus per-exercise form history on Progress.
+- New achievements: Clean Set, Form Master, Strength Score 25/50.
+
