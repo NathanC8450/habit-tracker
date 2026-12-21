@@ -93,13 +93,16 @@ fun DemoView(demo: Demo, description: String, height: Dp = 180.dp) {
 
             drawLine(floor, Offset(pad / 2, floorY), Offset(size.width - pad / 2, floorY), strokeWidth = 3f)
             if (Prop.WALL in demo.props) {
-                val x = ox + minX * scale - limb
+                // Right behind the back, so the back visibly rests on it.
+                val end = Body.positions(demo.end)
+                val x = minOf(at(end.getValue(DemoPart.HIP)).x, at(end.getValue(DemoPart.SHOULDER)).x) - limb * 1.1f
                 drawLine(prop, Offset(x, pad), Offset(x, floorY), strokeWidth = limb * 0.6f)
             }
             if (Prop.CHAIR in demo.props) {
+                // Seat just under where the hips end up, so the squat visibly touches it.
                 val endHip = at(Body.positions(demo.end).getValue(DemoPart.HIP))
                 val seatTop = endHip.y + limb * 0.6f
-                drawRoundRect(prop, Offset(endHip.x - limb * 4, seatTop), Size(limb * 4.2f, floorY - seatTop), CornerRadius(limb / 2))
+                drawRoundRect(prop, Offset(endHip.x - limb * 3f, seatTop), Size(limb * 4.5f, floorY - seatTop), CornerRadius(limb / 2))
             }
             if (Prop.STEP in demo.props) {
                 val toe = pts.getValue(DemoPart.TOE)

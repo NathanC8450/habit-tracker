@@ -108,7 +108,7 @@ object Demos {
     private val GOBLET = DemoPose(torso = 178.0, upperArm = 15.0, forearm = 170.0) // weight held at the chest
 
     val all: Map<String, Demo> = mapOf(
-        "goblet_box_squat" to Demo(GOBLET, DemoPose(torso = 145.0, thigh = 95.0, shin = -15.0, upperArm = 50.0, forearm = 200.0),
+        "goblet_box_squat" to Demo(GOBLET, DemoPose(torso = 145.0, thigh = 95.0, shin = -15.0, upperArm = 60.0, forearm = 150.0),
             toEndMs = 3000, props = setOf(Prop.CHAIR, Prop.DUMBBELLS), focus = DemoPart.KNEE),
         "push_up" to Demo(
             DemoPose(torso = 100.0, thigh = 275.0, shin = 275.0, foot = 0.0, upperArm = 0.0, forearm = 0.0),
@@ -133,7 +133,7 @@ object Demos {
         "split_squat" to Demo(
             DemoPose(thigh = 15.0, shin = 0.0, thigh2 = -20.0, shin2 = -20.0),
             DemoPose(thigh = 90.0, shin = 5.0, thigh2 = -15.0, shin2 = -100.0),
-            toEndMs = 2500, props = setOf(Prop.WALL), focus = DemoPart.KNEE),
+            toEndMs = 2500, focus = DemoPart.KNEE),
         "ohp" to Demo(DemoPose(upperArm = 40.0, forearm = 180.0), DemoPose(upperArm = 178.0, forearm = 180.0),
             toEndMs = 1000, backMs = 2000, props = setOf(Prop.DUMBBELLS), focus = DemoPart.ELBOW),
         "band_row" to Demo(DemoPose(upperArm = 90.0, forearm = 90.0), DemoPose(upperArm = -35.0, forearm = 75.0),
