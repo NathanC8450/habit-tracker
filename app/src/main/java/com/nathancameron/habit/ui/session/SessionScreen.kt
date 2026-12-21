@@ -1,5 +1,7 @@
 package com.nathancameron.habit.ui.session
 
+import com.nathancameron.habit.ui.form.FormCheckScreen
+import com.nathancameron.habit.domain.form.FormSpecs
 import com.nathancameron.habit.ui.library.GuideContent
 import com.nathancameron.habit.ui.theme.Accent
 import androidx.compose.material3.OutlinedButton
@@ -71,6 +73,26 @@ fun SessionScreen(templateId: String, instanceKey: Int, service: WorkoutService,
         factory = viewModelFactory { initializer { SessionViewModel(templateId, service) } },
     )
     val session = vm.session
+    // Form check opens over the workout; the workout's state lives in the ViewModel and is untouched.
+    var formFor by remember { mutableStateOf<EntryState?>(null) }
+    formFor?.let { entry ->
+        val spec = FormSpecs.forExercise(entry.planned.exercise.id)
+        if (spec != null) {
+            FormCheckScreen(
+                spec = spec,
+                sets = entry.planned.sets,
+                firstUncheckedSet = (0 until entry.planned.sets).firstOrNull { it !in entry.formScores } ?: 0,
+                onResult = { r ->
+                    r.setIndex?.let { i ->
+                        entry.values[i] = r.reps
+                        entry.formScores[i] = r.score
+                    }
+                },
+                onClose = { formFor = null },
+            )
+            return
+        }
+    }
 
     // One short beep when a rest finishes (no permission needed, unlike vibration).
     LaunchedEffect(vm.restFinishedCount) {
@@ -117,7 +139,7 @@ fun SessionScreen(templateId: String, instanceKey: Int, service: WorkoutService,
             }
             items(vm.entries, key = { it.planned.exercise.id }) { entry ->
                 val rest = Program.restSecondsFor(session.template.kind, entry.planned.exercise.id)
-                ExerciseCard(entry, rest) { vm.startRest(rest) }
+                ExerciseCard(entry, rest, onFormCheck = { formFor = entry }) { vm.startRest(rest) }
             }
             item {
                 vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -206,7 +228,7 @@ private fun WarmUpCard() {
 }
 
 @Composable
-private fun ExerciseCard(entry: EntryState, restSeconds: Int, onRest: () -> Unit) {
+private fun ExerciseCard(entry: EntryState, restSeconds: Int, onFormCheck: () -> Unit, onRest: () -> Unit) {
     val p = entry.planned
     val level = p.exercise.level(p.level)
     val unit = if (p.exercise.measure == Measure.SECONDS) "s" else "reps"
@@ -228,6 +250,15 @@ private fun ExerciseCard(entry: EntryState, restSeconds: Int, onRest: () -> Unit
             )
             Text("⏱ Rest ${formatRest(restSeconds)} between sets", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
             guide?.let { HowToSection(it) }
+            if (FormSpecs.forExercise(p.exercise.id) != null) {
+                Button(onClick = onFormCheck, modifier = Modifier.fillMaxWidth()) { Text("🎥 Check my form (camera counts your reps)") }
+            }
+            if (entry.formScores.isNotEmpty()) {
+                Text(
+                    "Form: " + entry.formScores.entries.sortedBy { it.key }.joinToString("  ") { (i, sc) -> "set ${i + 1}: $sc" },
+                    style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = Accent.violet,
+                )
+            }
             Spacer(Modifier.height(8.dp))
 
             entry.values.forEachIndexed { i, value ->

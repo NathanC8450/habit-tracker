@@ -28,8 +28,9 @@ data class LoggedExercise(
     val setValues: List<Int>,
     val effort: Effort,
     val jointPain: Boolean,
+    val formScore: Int? = null,
 ) {
-    fun toResult() = ExerciseResult(exerciseId, level, setValues, effort, jointPain)
+    fun toResult() = ExerciseResult(exerciseId, level, setValues, effort, jointPain, formScore)
 }
 
 data class SessionDetail(val session: LoggedSession, val exercises: List<LoggedExercise>)

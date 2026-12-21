@@ -1,5 +1,7 @@
 package com.nathancameron.habit.ui.library
 
+import com.nathancameron.habit.ui.form.FormCheckScreen
+import com.nathancameron.habit.domain.form.FormSpecs
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -71,12 +73,19 @@ fun ExerciseLibraryScreen(
     var group by rememberSaveable { mutableStateOf<MuscleGroup?>(null) }
 
     val selected = entries.firstOrNull { it.exercise.id == selectedId }
+    var practising by remember { mutableStateOf<String?>(null) }
+    practising?.let { id ->
+        FormSpecs.forExercise(id)?.let { spec ->
+            FormCheckScreen(spec = spec, sets = 0, firstUncheckedSet = 0, onResult = {}, onClose = { practising = null })
+            return
+        }
+    }
     // Opened straight onto an exercise → back leaves; opened from the list → back returns to it.
     BackHandler(enabled = selected != null && initialExerciseId == null) { selectedId = null }
 
     Scaffold { padding ->
         if (selected != null) {
-            ExerciseDetail(selected, Modifier.padding(padding)) {
+            ExerciseDetail(selected, Modifier.padding(padding), onPractise = { practising = selected.exercise.id }) {
                 if (initialExerciseId == null) selectedId = null else onBack()
             }
             return@Scaffold
@@ -150,7 +159,7 @@ private fun ExerciseRow(c: CatalogEntry, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun ExerciseDetail(c: CatalogEntry, modifier: Modifier, onBack: () -> Unit) {
+private fun ExerciseDetail(c: CatalogEntry, modifier: Modifier, onPractise: () -> Unit, onBack: () -> Unit) {
     val e = c.exercise
     val unit = if (e.measure == Measure.SECONDS) "s" else " reps"
     val rest = Program.restSecondsFor(SessionKind.MAIN, e.id)
@@ -176,6 +185,17 @@ private fun ExerciseDetail(c: CatalogEntry, modifier: Modifier, onBack: () -> Un
                         color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodySmall,
                     )
                 }
+            }
+        }
+        if (FormSpecs.forExercise(e.id) != null) {
+            item {
+                androidx.compose.material3.Button(onClick = onPractise, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                    Text("🎥 Practise with form check", fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    "Prop your phone side-on; the camera counts reps and scores your form. Nothing is recorded.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
         e.jointNote?.let { note -> item { Text("🦵 $note", style = MaterialTheme.typography.bodyMedium) } }

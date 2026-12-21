@@ -14,6 +14,8 @@ data class ExerciseResult(
     val effort: Effort,
     /** Pain in the joint itself (not muscle burn). Always wins over everything else. */
     val jointPain: Boolean,
+    /** Average camera form score (0–100) for this exercise's checked sets, if any. */
+    val formScore: Int? = null,
 )
 
 sealed interface Advice {

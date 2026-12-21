@@ -89,6 +89,7 @@ class LocalWorkoutRepository(private val db: AppDatabase) : WorkoutRepository {
                 effort = it.effort.name,
                 jointPain = it.jointPain,
                 countsForProgression = kind != SessionKind.KEEPER,
+                formScore = it.formScore,
             )
         }
         db.withTransaction {
@@ -141,7 +142,7 @@ class LocalWorkoutRepository(private val db: AppDatabase) : WorkoutRepository {
             SessionDetail(
                 s.toDomain(),
                 bySession[s.id].orEmpty().map {
-                    LoggedExercise(it.id, it.sessionId, it.exerciseId, it.level, it.setValues, Effort.valueOf(it.effort), it.jointPain)
+                    LoggedExercise(it.id, it.sessionId, it.exerciseId, it.level, it.setValues, Effort.valueOf(it.effort), it.jointPain, it.formScore)
                 },
             )
         }

@@ -57,6 +57,8 @@ data class ExerciseLogEntity(
     val countsForProgression: Boolean,
     val updatedAt: Long = now(),
     val deletedAt: Long? = null,
+    /** v5: average camera form score for the checked sets (null if none were checked). */
+    val formScore: Int? = null,
 )
 
 /** Current working level per exercise. */

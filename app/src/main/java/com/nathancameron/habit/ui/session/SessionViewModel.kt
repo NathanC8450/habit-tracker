@@ -24,8 +24,13 @@ class EntryState(val planned: PlannedExercise) {
     val values: SnapshotStateList<Int> = mutableStateListOf<Int>().apply { addAll(planned.targets) }
     var effort by mutableStateOf(Effort.GOOD)
     var jointPain by mutableStateOf(false)
+    /** Camera form scores by set index (only sets you checked). */
+    val formScores = androidx.compose.runtime.mutableStateMapOf<Int, Int>()
 
-    fun toResult() = ExerciseResult(planned.exercise.id, planned.level, values.toList(), effort, jointPain)
+    fun toResult() = ExerciseResult(
+        planned.exercise.id, planned.level, values.toList(), effort, jointPain,
+        formScore = if (formScores.isEmpty()) null else formScores.values.average().toInt(),
+    )
 }
 
 class SessionViewModel(private val templateId: String, private val service: WorkoutService) : ViewModel() {

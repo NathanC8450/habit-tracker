@@ -59,6 +59,12 @@ dependencies {
 
     implementation(libs.androidx.work.runtime.ktx)
 
+    // Form check: camera + on-device pose detection (the model ships inside the app; no video leaves the phone).
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.mlkit.pose.detection)
+
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
