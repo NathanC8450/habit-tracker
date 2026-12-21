@@ -70,6 +70,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
+import com.nathancameron.habit.ui.theme.Block
+import com.nathancameron.habit.ui.theme.Blocks
+import com.nathancameron.habit.ui.theme.mutedText
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -137,7 +142,8 @@ fun SessionScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Text(session.template.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+              Block(Blocks.violet) {
+                Text(session.template.name, style = MaterialTheme.typography.headlineMedium)
                 Text(
                     when (session.template.kind) {
                         SessionKind.MAIN -> "Slow, controlled reps. Stop about 2 reps before you'd fail."
@@ -147,8 +153,9 @@ fun SessionScreen(
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 session.template.description?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic)
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = mutedText)
                 }
+              }
             }
             item { DateCard(vm) }
             if (session.template.kind != SessionKind.KEEPER) {
@@ -171,7 +178,7 @@ fun SessionScreen(
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) {
                     Text(
-                        if (vm.date == vm.today) "Finish & claim XP" else "Log for ${vm.date.format(DAY)}",
+                        if (vm.date == vm.today) "Finish and claim XP" else "Log for ${vm.date.format(DAY)}",
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -191,8 +198,8 @@ private fun DateCard(vm: SessionViewModel) {
     val context = LocalContext.current
     val yesterday = vm.today.minusDays(1)
     val isEarlier = vm.date != vm.today && vm.date != yesterday
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+    Block(Blocks.neutral, padding = 12.dp) {
+        Column {
             Text("Logging for", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(selected = vm.date == vm.today, onClick = { vm.chooseDate(vm.today) }, label = { Text("Today") })
@@ -220,21 +227,19 @@ private fun DateCard(vm: SessionViewModel) {
 @Composable
 private fun RestBar(vm: SessionViewModel) {
     val m = vm.restRemaining / 60
-    val s = vm.restRemaining % 60
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
-        modifier = Modifier.fillMaxWidth().padding(12.dp),
-    ) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Rest  $m:${s.toString().padStart(2, '0')}",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = { vm.addRest(15) }) { Text("+15s", color = MaterialTheme.colorScheme.onPrimary) }
-            TextButton(onClick = vm::skipRest) { Text("Skip", color = MaterialTheme.colorScheme.onPrimary) }
+    val sec = vm.restRemaining % 60
+    Block(Blocks.violet, Modifier.navigationBarsPadding().padding(12.dp)) {
+        val ink = LocalContentColor.current
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+                Text("Rest", style = MaterialTheme.typography.labelLarge, color = mutedText)
+                Text("$m:${sec.toString().padStart(2, '0')}", style = MaterialTheme.typography.displayMedium)
+            }
+            TextButton(onClick = { vm.addRest(15) }) { Text("+15 s", color = ink, style = MaterialTheme.typography.labelLarge) }
+            Button(
+                onClick = vm::skipRest,
+                colors = ButtonDefaults.buttonColors(containerColor = ink, contentColor = Blocks.violet.container),
+            ) { Text("Skip rest") }
         }
     }
 }
@@ -243,10 +248,10 @@ private fun RestBar(vm: SessionViewModel) {
 private fun WarmUpCard(template: SessionTemplate) {
     val moves = remember(template.id) { WarmUps.forTemplate(template) }
     val done = remember(template.id) { androidx.compose.runtime.mutableStateListOf<String>() }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
+    Block(Blocks.neutral) {
+        Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Warm-up · about 5 min", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("Warm-up, about 5 min", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Text("${done.size}/${moves.size}", fontWeight = FontWeight.Bold, color = Accent.violet)
             }
             Text("Matched to what this session trains. Tap each one as you finish it.", style = MaterialTheme.typography.bodySmall)
@@ -306,27 +311,27 @@ private fun ExerciseCard(
     val unit = if (p.exercise.measure == Measure.SECONDS) "s" else "reps"
     val step = if (p.exercise.measure == Measure.SECONDS) 5 else 1
 
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
+    Block(Blocks.neutral) {
+        Column {
             val guide = ExerciseGuides.forExercise(p.exercise.id)
             Text(p.exercise.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            guide?.let { Text(it.type, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold) }
-            Text("Level ${p.level}/${p.exercise.maxLevel} · ${level.name}", color = MaterialTheme.colorScheme.primary)
+            guide?.let { Text(it.type, style = MaterialTheme.typography.labelMedium, color = mutedText) }
+            Text("Level ${p.level} of ${p.exercise.maxLevel}: ${level.name}", style = MaterialTheme.typography.labelLarge, color = Accent.violet)
             Text(level.cue, style = MaterialTheme.typography.bodySmall)
             p.exercise.jointNote?.let {
-                Text("🦵 $it", style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic)
+                Text("Joint note: $it", style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic)
             }
             Text(
                 "Range ${level.min}–${level.max} $unit × ${p.sets}" + if (p.exercise.perSide) " (log your weaker side)" else "",
                 style = MaterialTheme.typography.bodySmall,
             )
-            Text("⏱ Rest ${formatRest(restSeconds)} between sets", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+            Text("Rest ${formatRest(restSeconds)} between sets", style = MaterialTheme.typography.labelLarge)
             guide?.let { HowToSection(it, p.exercise.id) }
             if (swaps.isNotEmpty()) {
-                TextButton(onClick = { choosingSwap = true }) { Text("⇄ Swap exercise (no kit, no space, sore joint)") }
+                TextButton(onClick = { choosingSwap = true }) { Text("Swap exercise (no kit, no space, sore joint)") }
             }
             if (FormSpecs.forExercise(p.exercise.id) != null) {
-                Button(onClick = onFormCheck, modifier = Modifier.fillMaxWidth()) { Text("🎥 Check my form (camera counts your reps)") }
+                androidx.compose.material3.FilledTonalButton(onClick = onFormCheck, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Check my form with the camera") }
             }
             if (entry.formScores.isNotEmpty()) {
                 Text(
@@ -342,7 +347,7 @@ private fun ExerciseCard(
                     value = value,
                     unit = unit,
                     onChange = { entry.values[i] = (value + it * step).coerceAtLeast(0) },
-                    trailing = { TextButton(onClick = onRest) { Text("⏱ Rest") } },
+                    trailing = { TextButton(onClick = onRest) { Text("Start rest") } },
                 )
             }
 
