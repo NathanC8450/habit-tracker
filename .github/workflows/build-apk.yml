@@ -40,13 +40,16 @@ jobs:
           BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
           "$ANDROID_HOME/build-tools/$BT/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -i "SHA-256" 
 
-      - name: Upload screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screens
-          path: app/build/screens/
-          if-no-files-found: ignore
+      # Screenshots go to a 'screens' branch (one commit, force-pushed) so they can be reviewed
+      # anywhere git works, without downloading Actions artifacts.
+      - name: Publish screenshots
+        if: always() && hashFiles('app/build/screens/*.png') != ''
+        run: |
+          cd app/build/screens
+          git init -q -b screens
+          git config user.name "ci" && git config user.email "ci@users.noreply.github.com"
+          git add -A && git commit -qm "Screens for ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" screens
 
       - uses: actions/upload-artifact@v4
         with:
