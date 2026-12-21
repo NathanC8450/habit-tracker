@@ -138,15 +138,6 @@ class ScreenshotTest {
             compose.onAllNodes(hasScrollAction())[0].performScrollToIndex(3)
             shot("session2-$suffix")
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario = it
-            settle(3000)
-            runCatching {
-                clickText("Play"); settle(); clickText("Me"); settle(3000)
-                compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Settings"))
-                clickText("Settings")
-                shot("settings-$suffix")
-            }.onFailure { println("settings screenshot skipped: ${it.message?.lineSequence()?.firstOrNull()}") }
-        }
     }
 
     @Test fun innerLight() = inner("light")

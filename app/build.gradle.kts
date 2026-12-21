@@ -113,6 +113,6 @@ tasks.withType<Test>().configureEach {
     systemProperty("screens.dir", layout.buildDirectory.dir("screens").get().asFile.absolutePath)
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; events("failed"); showStandardStreams = true }
     // A hung UI test should fail the build, not hold the runner for hours.
-    timeout.set(Duration.ofMinutes(15))
+    timeout.set(Duration.ofMinutes(8))
     doFirst { logger.lifecycle("Robolectric jars: " + robolectricJarDir.get().asFile.list()?.joinToString()) }
 }
