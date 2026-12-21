@@ -17,6 +17,19 @@ android {
         versionName = "0.1.0"
     }
 
+    // One fixed signing key for every build. CI used to generate a fresh debug key per run, so
+    // Android rejected each new APK as an update and the app had to be uninstalled (wiping its data).
+    // Same key → new builds install over the old one and keep everything. Personal sideload key only;
+    // a Play Store release would use a separate, secret key.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("habit-debug.keystore")
+            storePassword = "android"
+            keyAlias = "habitdebug"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
