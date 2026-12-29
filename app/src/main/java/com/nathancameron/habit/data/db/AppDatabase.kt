@@ -90,6 +90,18 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
     }
 }
 
+/** v6: per-exercise outcome, weight used and custom exercises. Existing rows become "done". */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `exercise_log` ADD COLUMN `status` TEXT NOT NULL DEFAULT 'DONE'")
+        db.execSQL("ALTER TABLE `exercise_log` ADD COLUMN `skipReason` TEXT")
+        db.execSQL("ALTER TABLE `exercise_log` ADD COLUMN `weightKg` REAL")
+        db.execSQL("ALTER TABLE `exercise_log` ADD COLUMN `customName` TEXT")
+        db.execSQL("ALTER TABLE `exercise_log` ADD COLUMN `customGroup` TEXT")
+        db.execSQL("ALTER TABLE `exercise_log` ADD COLUMN `customMeasure` TEXT")
+    }
+}
+
 @Database(
     entities = [
         SessionLogEntity::class,
@@ -117,11 +129,11 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
 
     companion object {
-        const val VERSION = 5
+        const val VERSION = 6
 
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "habit.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
     }
 }

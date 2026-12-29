@@ -65,6 +65,8 @@ fun ExerciseLibraryScreen(
     service: WorkoutService,
     initialExerciseId: String?,
     onBack: () -> Unit,
+    /** Opens an "extra exercises" log with this exercise added. */
+    onLog: (String) -> Unit = {},
 ) {
     val levels by repo.observeLevels().collectAsStateWithLifecycle(initialValue = emptyMap())
     val tonight by produceState<SessionTemplate?>(initialValue = null) { value = service.tonight().template }
@@ -86,7 +88,7 @@ fun ExerciseLibraryScreen(
 
     Scaffold { padding ->
         if (selected != null) {
-            ExerciseDetail(selected, Modifier.padding(padding), onPractise = { practising = selected.exercise.id }) {
+            ExerciseDetail(selected, Modifier.padding(padding), onPractise = { practising = selected.exercise.id }, onLog = { onLog(selected.exercise.id) }) {
                 if (initialExerciseId == null) selectedId = null else onBack()
             }
             return@Scaffold
@@ -160,7 +162,7 @@ private fun ExerciseRow(c: CatalogEntry, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun ExerciseDetail(c: CatalogEntry, modifier: Modifier, onPractise: () -> Unit, onBack: () -> Unit) {
+private fun ExerciseDetail(c: CatalogEntry, modifier: Modifier, onPractise: () -> Unit, onLog: () -> Unit, onBack: () -> Unit) {
     val e = c.exercise
     val unit = if (e.measure == Measure.SECONDS) "s" else " reps"
     val rest = Program.restSecondsFor(SessionKind.MAIN, e.id)
@@ -194,9 +196,15 @@ private fun ExerciseDetail(c: CatalogEntry, modifier: Modifier, onPractise: () -
                 }
             }
         }
+        item {
+            androidx.compose.material3.Button(onClick = onLog, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Text("Log this exercise", fontWeight = FontWeight.Bold)
+            }
+            Text("Did it outside a session? Log it here; it counts as an extra.", style = MaterialTheme.typography.bodySmall)
+        }
         if (FormSpecs.forExercise(e.id) != null) {
             item {
-                androidx.compose.material3.Button(onClick = onPractise, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                androidx.compose.material3.FilledTonalButton(onClick = onPractise, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                     Text("Practise with the camera form check", fontWeight = FontWeight.Bold)
                 }
                 Text(

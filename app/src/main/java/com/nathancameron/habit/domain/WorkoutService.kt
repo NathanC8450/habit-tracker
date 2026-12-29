@@ -9,6 +9,15 @@ import com.nathancameron.habit.domain.workout.Effort
 import com.nathancameron.habit.domain.workout.LevelReplay
 import com.nathancameron.habit.domain.workout.ReplayEntry
 import com.nathancameron.habit.domain.workout.Exercise
+import com.nathancameron.habit.domain.workout.RecoveryNote
+import com.nathancameron.habit.domain.workout.Recovery
+import com.nathancameron.habit.domain.workout.MuscleGroup
+import com.nathancameron.habit.domain.workout.Measure
+import com.nathancameron.habit.domain.workout.LoadEntry
+import com.nathancameron.habit.domain.workout.Level
+import com.nathancameron.habit.domain.workout.ExerciseStatus
+import com.nathancameron.habit.domain.workout.ExerciseCatalog
+import com.nathancameron.habit.domain.workout.CustomExercises
 import com.nathancameron.habit.domain.workout.ExerciseResult
 import com.nathancameron.habit.domain.workout.Program
 import com.nathancameron.habit.domain.workout.ProgressionEngine
@@ -21,7 +30,19 @@ import com.nathancameron.habit.domain.workout.WeekState
 import java.time.DayOfWeek
 import java.time.LocalDate
 
-data class PlannedExercise(val exercise: Exercise, val level: Int, val sets: Int, val targets: List<Int>)
+data class PlannedExercise(
+    val exercise: Exercise,
+    val level: Int,
+    val sets: Int,
+    val targets: List<Int>,
+    /** Weight to start from, per dumbbell: what you used last time, else what the level is written for. */
+    val weightKg: Double? = null,
+    /** Custom exercises carry their own muscle group. */
+    val customGroup: MuscleGroup? = null,
+) {
+    val isCustom: Boolean get() = customGroup != null
+    val group: MuscleGroup get() = customGroup ?: ExerciseCatalog.groupOf(exercise.id)
+}
 data class PlannedSession(val template: SessionTemplate, val exercises: List<PlannedExercise>)
 
 data class ExerciseOutcome(val exercise: Exercise, val advice: Advice?)
@@ -77,7 +98,7 @@ class WorkoutService(
             val level = (levels[id] ?: 1).coerceIn(1, exercise.maxLevel)
             val sets = Program.setsFor(template, exercise)
             val last = repo.lastValuesAtLevel(id, level)
-            PlannedExercise(exercise, level, sets, ProgressionEngine.targetsFor(exercise, level, sets, last))
+            PlannedExercise(exercise, level, sets, ProgressionEngine.targetsFor(exercise, level, sets, last), startWeight(id, exercise.level(level)))
         }
         return PlannedSession(template, planned)
     }
@@ -87,7 +108,10 @@ class WorkoutService(
         val exercise = Program.exercises.getValue(exerciseId)
         val level = (repo.levels()[exerciseId] ?: 1).coerceIn(1, exercise.maxLevel)
         val sets = Program.setsFor(template, exercise)
-        return PlannedExercise(exercise, level, sets, ProgressionEngine.targetsFor(exercise, level, sets, repo.lastValuesAtLevel(exerciseId, level)))
+        return PlannedExercise(
+            exercise, level, sets, ProgressionEngine.targetsFor(exercise, level, sets, repo.lastValuesAtLevel(exerciseId, level)),
+            startWeight(exerciseId, exercise.level(level)),
+        )
     }
 
     /** Today back to [Program.BACKFILL_DAYS] days ago: the dates a session or walk can be logged for. */
@@ -112,11 +136,15 @@ class WorkoutService(
         val multiplier = Gamification.multiplier(historyBefore, date)
         val xp = Gamification.xpFor(type, historyBefore, date)
 
-        val outcomes = results.map { r ->
-            val exercise = Program.exercises.getValue(r.exerciseId)
-            // Main sessions drive progression. In a keeper, only joint pain counts: it always steps down.
+        require(results.isNotEmpty()) { "Add at least one exercise first" }
+        require(results.any { it.status != ExerciseStatus.SKIPPED }) { "Mark at least one exercise as done or fell short to log this workout" }
+        val outcomes = results.mapNotNull { logged ->
+            val exercise = Program.exercises[logged.exerciseId] ?: return@mapNotNull null // custom: no ladder
+            val r = logged.forProgression() ?: return@mapNotNull ExerciseOutcome(exercise, null)
+            // Main and bonus sessions drive progression. Keepers and extras: only joint pain counts.
+            val light = template.kind == SessionKind.KEEPER || template.kind == SessionKind.EXTRA
             val advice = when {
-                template.kind != SessionKind.KEEPER -> ProgressionEngine.advise(exercise, r)
+                !light -> ProgressionEngine.advise(exercise, r)
                 r.jointPain -> ProgressionEngine.advise(exercise, r)
                 else -> null
             }
@@ -126,6 +154,24 @@ class WorkoutService(
         repo.saveSession(template.id, template.kind, date, xp, multiplier, results)
         recomputeLevels()
         return SessionOutcome(xp, multiplier, outcomes)
+    }
+
+    private suspend fun startWeight(exerciseId: String, level: Level): Double? =
+        repo.lastWeightKg(exerciseId) ?: Program.levelWeightKg(level)
+
+    /** An exercise that isn't in the program: one level, your own sets and rep range. */
+    fun planCustom(name: String, group: MuscleGroup, measure: Measure, sets: Int, target: Int, weightKg: Double?): PlannedExercise {
+        val e = CustomExercises.exercise(name, measure, sets, target, target)
+        return PlannedExercise(e, 1, sets, List(sets) { target }, weightKg, customGroup = group)
+    }
+
+    /** Recovery nudges for [date], from everything logged (skipped exercises don't count). */
+    suspend fun recovery(date: LocalDate = today()): List<RecoveryNote> = Recovery.notes(loadEntries(), date)
+
+    suspend fun loadEntries(): List<LoadEntry> = repo.sessionDetails().flatMap { d ->
+        d.exercises.filter { it.status != ExerciseStatus.SKIPPED }.map { e ->
+            LoadEntry(d.session.date, e.customGroup ?: ExerciseCatalog.groupOf(e.exerciseId), e.setValues.count { it > 0 }, d.session.kind)
+        }
     }
 
     /** Fix a typo in a logged exercise. XP stays as awarded; levels are replayed. */

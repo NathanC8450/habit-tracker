@@ -193,11 +193,20 @@ private fun SessionCard(detail: SessionDetail, onEdit: (LoggedExercise) -> Unit,
             }
             detail.exercises.forEach { e ->
                 val ex = Program.exercises[e.exerciseId]
-                val unit = if (ex?.measure == Measure.SECONDS) "s" else ""
+                val unit = if ((e.customMeasure ?: ex?.measure) == Measure.SECONDS) "s" else ""
+                val level = if (e.customName != null) "" else " L${e.level}"
+                val line = if (e.status == com.nathancameron.habit.domain.workout.ExerciseStatus.SKIPPED) {
+                    "${e.displayName}: couldn't do it (${e.skipReason?.label?.lowercase() ?: "no reason"})"
+                } else {
+                    "${e.displayName}$level: ${e.setValues.joinToString("/") { "$it$unit" }}" +
+                        (e.weightKg?.let { " at ${com.nathancameron.habit.ui.session.formatKg(it)} kg" } ?: "") +
+                        ", ${e.effort.name.lowercase()}" +
+                        (if (e.status == com.nathancameron.habit.domain.workout.ExerciseStatus.MISSED) ", fell short" else "") +
+                        if (e.jointPain) ", joint pain" else ""
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "${ex?.name ?: e.exerciseId} L${e.level}: ${e.setValues.joinToString("/") { "$it$unit" }}, ${e.effort.name.lowercase()}" +
-                            if (e.jointPain) ", joint pain" else "",
+                        line,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.weight(1f),
                     )

@@ -62,12 +62,12 @@ class BackupManager(
         val unlocked = game.unlockTimes()
         val files = mapOf(
             "workouts.csv" to BackupFormat.csv(
-                listOf("date", "session", "kind", "xp", "exercise", "level", "sets", "effort", "joint_pain"),
+                listOf("date", "session", "kind", "xp", "exercise", "level", "sets", "effort", "joint_pain", "status", "skip_reason", "weight_kg"),
                 sessions.flatMap { d ->
                     d.exercises.map { e ->
-                        listOf(d.session.date, d.session.templateId, d.session.kind, d.session.xp, e.exerciseId, e.level,
-                            e.setValues.joinToString(" "), e.effort, e.jointPain)
-                    }.ifEmpty { listOf(listOf(d.session.date, d.session.templateId, d.session.kind, d.session.xp, "", "", "", "", "")) }
+                        listOf(d.session.date, d.session.templateId, d.session.kind, d.session.xp, e.displayName, e.level,
+                            e.setValues.joinToString(" "), e.effort, e.jointPain, e.status, e.skipReason ?: "", e.weightKg ?: "")
+                    }.ifEmpty { listOf(listOf(d.session.date, d.session.templateId, d.session.kind, d.session.xp, "", "", "", "", "", "", "", "")) }
                 },
             ),
             "walks.csv" to BackupFormat.csv(listOf("date"), walks.map { listOf(it.date) }),

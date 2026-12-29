@@ -16,6 +16,10 @@ import com.nathancameron.habit.domain.game.activityType
 import com.nathancameron.habit.domain.workout.Effort
 import com.nathancameron.habit.domain.workout.ExerciseResult
 import com.nathancameron.habit.domain.workout.SessionKind
+import com.nathancameron.habit.domain.workout.Measure
+import com.nathancameron.habit.domain.workout.MuscleGroup
+import com.nathancameron.habit.domain.workout.SkipReason
+import com.nathancameron.habit.domain.workout.ExerciseStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -62,6 +66,8 @@ class LocalWorkoutRepository(private val db: AppDatabase) : WorkoutRepository {
     override suspend fun lastValuesAtLevel(exerciseId: String, level: Int): List<Int>? =
         dao.lastLogAtLevel(exerciseId, level)?.setValues
 
+    override suspend fun lastWeightKg(exerciseId: String): Double? = dao.lastWeightKg(exerciseId)
+
     override suspend fun weekPlan(weekStart: LocalDate): Set<DayOfWeek> =
         dao.weekPlan(weekStart.toEpochDay()).toDays()
 
@@ -88,8 +94,14 @@ class LocalWorkoutRepository(private val db: AppDatabase) : WorkoutRepository {
                 setValues = it.setValues,
                 effort = it.effort.name,
                 jointPain = it.jointPain,
-                countsForProgression = kind != SessionKind.KEEPER,
+                countsForProgression = kind != SessionKind.KEEPER && kind != SessionKind.EXTRA && !it.isCustom,
                 formScore = it.formScore,
+                status = it.status.name,
+                skipReason = it.skipReason?.name,
+                weightKg = it.weightKg,
+                customName = it.customName,
+                customGroup = it.customGroup?.name,
+                customMeasure = it.customMeasure?.name,
             )
         }
         db.withTransaction {
@@ -142,7 +154,15 @@ class LocalWorkoutRepository(private val db: AppDatabase) : WorkoutRepository {
             SessionDetail(
                 s.toDomain(),
                 bySession[s.id].orEmpty().map {
-                    LoggedExercise(it.id, it.sessionId, it.exerciseId, it.level, it.setValues, Effort.valueOf(it.effort), it.jointPain, it.formScore)
+                    LoggedExercise(
+                        it.id, it.sessionId, it.exerciseId, it.level, it.setValues, Effort.valueOf(it.effort), it.jointPain, it.formScore,
+                        status = runCatching { ExerciseStatus.valueOf(it.status) }.getOrDefault(ExerciseStatus.DONE),
+                        skipReason = it.skipReason?.let { r -> runCatching { SkipReason.valueOf(r) }.getOrNull() },
+                        weightKg = it.weightKg,
+                        customName = it.customName,
+                        customGroup = it.customGroup?.let { g -> runCatching { MuscleGroup.valueOf(g) }.getOrNull() },
+                        customMeasure = it.customMeasure?.let { m -> runCatching { Measure.valueOf(m) }.getOrNull() },
+                    )
                 },
             )
         }

@@ -134,12 +134,14 @@ class MainActivity : ComponentActivity() {
                         },
                         healthImport = { onValues -> HealthImportButton(c.health, onValues) },
                     )
+                    // "session:<template>" or "session:extra:<exercise>" (log one exercise from the library).
                     current.startsWith(SESSION_PREFIX) -> SessionScreen(
-                        templateId = current.removePrefix(SESSION_PREFIX),
+                        templateId = current.removePrefix(SESSION_PREFIX).substringBefore(':'),
                         instanceKey = sessionCount,
                         service = c.workoutService,
                         onClose = goTabs,
                         health = c.health,
+                        initialExerciseId = current.removePrefix(SESSION_PREFIX).substringAfter(':', "").ifEmpty { null },
                     )
                     current == HISTORY -> HistoryScreen(
                         repo = c.workoutRepository,
@@ -152,6 +154,7 @@ class MainActivity : ComponentActivity() {
                         service = c.workoutService,
                         initialExerciseId = current.removePrefix(LIBRARY_PREFIX).takeIf { current.startsWith(LIBRARY_PREFIX) },
                         onBack = goTabs,
+                        onLog = { id -> startSession("extra:$id") },
                     )
                     current == SETTINGS -> SettingsScreen(c.settingsRepository, c.backup, onBack = goTabs, health = c.health)
                     else -> Scaffold(

@@ -32,9 +32,12 @@ object LevelReplay {
     fun timeline(entries: List<ReplayEntry>, baseline: Map<String, Int> = emptyMap()): List<LevelChange> {
         val changes = mutableListOf<LevelChange>()
         entries.sortedWith(compareBy<ReplayEntry>({ it.date }, { it.createdAt })).forEach { entry ->
-            entry.results.forEach { result ->
+            entry.results.forEach { logged ->
+                val result = logged.forProgression() ?: return@forEach
                 val exercise = Program.exercises[result.exerciseId] ?: return@forEach
-                val counts = entry.kind != SessionKind.KEEPER || result.jointPain
+                // Keepers and standalone extras only feed progression through joint pain.
+                val light = entry.kind == SessionKind.KEEPER || entry.kind == SessionKind.EXTRA
+                val counts = !light || result.jointPain
                 if (!counts) return@forEach
                 when (val advice = ProgressionEngine.advise(exercise, result)) {
                     is Advice.LevelUp -> changes += LevelChange(entry.date, exercise.id, advice.toLevel)

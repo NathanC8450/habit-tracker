@@ -33,12 +33,24 @@ interface WorkoutDao {
         SELECT e.* FROM exercise_log e
         JOIN session_log s ON s.id = e.sessionId
         WHERE e.exerciseId = :exerciseId AND e.level = :level
-          AND e.countsForProgression = 1 AND e.deletedAt IS NULL AND s.deletedAt IS NULL
+          AND e.countsForProgression = 1 AND e.status != 'SKIPPED' AND e.deletedAt IS NULL AND s.deletedAt IS NULL
         ORDER BY s.dateEpochDay DESC, s.createdAt DESC
         LIMIT 1
         """
     )
     suspend fun lastLogAtLevel(exerciseId: String, level: Int): ExerciseLogEntity?
+
+    /** The weight you last used for an exercise, so the next session starts there. */
+    @Query(
+        """
+        SELECT e.weightKg FROM exercise_log e
+        JOIN session_log s ON s.id = e.sessionId
+        WHERE e.exerciseId = :exerciseId AND e.weightKg IS NOT NULL AND e.deletedAt IS NULL AND s.deletedAt IS NULL
+        ORDER BY s.dateEpochDay DESC, s.createdAt DESC
+        LIMIT 1
+        """
+    )
+    suspend fun lastWeightKg(exerciseId: String): Double?
 
     @Query(
         """

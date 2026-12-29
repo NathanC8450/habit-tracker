@@ -3,6 +3,10 @@ package com.nathancameron.habit.data
 import com.nathancameron.habit.domain.game.Activity
 import com.nathancameron.habit.domain.workout.Effort
 import com.nathancameron.habit.domain.workout.ExerciseResult
+import com.nathancameron.habit.domain.workout.ExerciseStatus
+import com.nathancameron.habit.domain.workout.Measure
+import com.nathancameron.habit.domain.workout.MuscleGroup
+import com.nathancameron.habit.domain.workout.SkipReason
 import com.nathancameron.habit.domain.workout.SessionKind
 import kotlinx.coroutines.flow.Flow
 import java.time.DayOfWeek
@@ -29,8 +33,21 @@ data class LoggedExercise(
     val effort: Effort,
     val jointPain: Boolean,
     val formScore: Int? = null,
+    val status: ExerciseStatus = ExerciseStatus.DONE,
+    val skipReason: SkipReason? = null,
+    val weightKg: Double? = null,
+    val customName: String? = null,
+    val customGroup: MuscleGroup? = null,
+    val customMeasure: Measure? = null,
 ) {
-    fun toResult() = ExerciseResult(exerciseId, level, setValues, effort, jointPain, formScore)
+    fun toResult() = ExerciseResult(
+        exerciseId, level, setValues, effort, jointPain, formScore,
+        status = status, skipReason = skipReason, weightKg = weightKg,
+        customName = customName, customGroup = customGroup, customMeasure = customMeasure,
+    )
+
+    /** What to call it on screen. */
+    val displayName: String get() = customName ?: com.nathancameron.habit.domain.workout.Program.exercises[exerciseId]?.name ?: exerciseId
 }
 
 data class SessionDetail(val session: LoggedSession, val exercises: List<LoggedExercise>)
@@ -55,6 +72,8 @@ interface WorkoutRepository {
     suspend fun levels(): Map<String, Int>
     suspend fun lastMainTemplateId(): String?
     suspend fun lastValuesAtLevel(exerciseId: String, level: Int): List<Int>?
+    /** Last weight logged for an exercise, if it was ever weighed. */
+    suspend fun lastWeightKg(exerciseId: String): Double? = null
     suspend fun weekPlan(weekStart: LocalDate): Set<DayOfWeek>
 
     suspend fun saveSession(

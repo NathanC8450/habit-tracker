@@ -16,7 +16,61 @@ data class ExerciseResult(
     val jointPain: Boolean,
     /** Average camera form score (0–100) for this exercise's checked sets, if any. */
     val formScore: Int? = null,
-)
+    /** v6: how it went. Skipped exercises have no sets. */
+    val status: ExerciseStatus = ExerciseStatus.DONE,
+    val skipReason: SkipReason? = null,
+    /** v6: weight used, per dumbbell, in kg. Null for bodyweight and bands. */
+    val weightKg: Double? = null,
+    /** v6: set for exercises that aren't in the program ("custom:…" ids). */
+    val customName: String? = null,
+    val customGroup: MuscleGroup? = null,
+    val customMeasure: Measure? = null,
+) {
+    val isCustom: Boolean get() = exerciseId.startsWith(CustomExercises.PREFIX)
+
+    /**
+     * What progression should see, or null if it should ignore this entry. Skipped exercises
+     * don't count, except a skip for joint pain, which steps down like any other joint pain.
+     * Custom exercises have no ladder.
+     */
+    fun forProgression(): ExerciseResult? = when {
+        isCustom -> null
+        status == ExerciseStatus.SKIPPED && skipReason == SkipReason.JOINT_PAIN -> copy(jointPain = true, setValues = emptyList())
+        status == ExerciseStatus.SKIPPED -> null
+        else -> this
+    }
+}
+
+/** How an exercise in a session went. */
+enum class ExerciseStatus(val label: String) {
+    DONE("Done"),
+    /** Tried every set but fell short of the target. Still counts: progression may hold or step down. */
+    MISSED("Fell short"),
+    /** Didn't do it at all. */
+    SKIPPED("Couldn't do it"),
+}
+
+enum class SkipReason(val label: String) {
+    JOINT_PAIN("Joint pain"),
+    NO_KIT("No equipment or space"),
+    NO_TIME("Ran out of time"),
+    TOO_TIRED("Too tired or sore"),
+    OTHER("Something else"),
+}
+
+/** Exercises you add yourself (a run of pull-ups at the park, a class). They have no ladder. */
+object CustomExercises {
+    const val PREFIX = "custom:"
+
+    fun id(name: String): String =
+        PREFIX + name.trim().lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').ifEmpty { "exercise" }
+
+    /** A one-level stand-in so custom exercises fit the same logging screens. */
+    fun exercise(name: String, measure: Measure, sets: Int, min: Int, max: Int): Exercise = Exercise(
+        id = id(name), name = name.trim(), measure = measure, sets = sets, perSide = false, jointNote = null,
+        levels = listOf(Level(1, name.trim(), "Your own exercise", min, max)),
+    )
+}
 
 sealed interface Advice {
     val message: String
@@ -38,6 +92,7 @@ object ProgressionEngine {
         val unit = if (exercise.measure == Measure.SECONDS) "s" else " reps"
 
         if (result.jointPain) {
+            // (A skip for joint pain arrives here too, via ExerciseResult.forProgression.)
             return if (result.level > 1) {
                 Advice.LevelDown(
                     result.level - 1,

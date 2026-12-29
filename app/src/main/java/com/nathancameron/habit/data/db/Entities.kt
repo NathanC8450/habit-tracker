@@ -59,6 +59,16 @@ data class ExerciseLogEntity(
     val deletedAt: Long? = null,
     /** v5: average camera form score for the checked sets (null if none were checked). */
     val formScore: Int? = null,
+    /** v6: "DONE" / "MISSED" / "SKIPPED". Older rows are all done. */
+    @ColumnInfo(defaultValue = "DONE") val status: String = "DONE",
+    /** v6: why a skipped exercise was skipped (SkipReason name). */
+    val skipReason: String? = null,
+    /** v6: weight used per dumbbell, kg. */
+    val weightKg: Double? = null,
+    /** v6: custom exercises ("custom:…" ids) keep their own name, muscle group and measure. */
+    val customName: String? = null,
+    val customGroup: String? = null,
+    val customMeasure: String? = null,
 )
 
 /** Current working level per exercise. */

@@ -89,15 +89,19 @@ fun SessionScreen(
     service: WorkoutService,
     onClose: () -> Unit,
     health: com.nathancameron.habit.data.health.HealthData? = null,
+    initialExerciseId: String? = null,
 ) {
     // A fresh key per start, so a finished session's ViewModel is never reused.
     val vm: SessionViewModel = viewModel(
         key = "session-$templateId-$instanceKey",
-        factory = viewModelFactory { initializer { SessionViewModel(templateId, service, health) } },
+        factory = viewModelFactory { initializer { SessionViewModel(templateId, service, health, initialExerciseId) } },
     )
     val session = vm.session
     // Form check opens over the workout; the workout's state lives in the ViewModel and is untouched.
     var formFor by remember { mutableStateOf<EntryState?>(null) }
+    var addingExercise by remember { mutableStateOf(false) }
+    var addingCustom by remember { mutableStateOf(false) }
+    var confirmingUnmarked by remember { mutableStateOf(false) }
     formFor?.let { entry ->
         val spec = FormSpecs.forExercise(entry.planned.exercise.id)
         if (spec != null) {
@@ -150,6 +154,7 @@ fun SessionScreen(
                         SessionKind.MAIN -> "Slow, controlled reps. Stop about 2 reps before you'd fail."
                         SessionKind.KEEPER -> "Easy on purpose. Showing up is the win tonight."
                         SessionKind.BONUS -> "Muscle-growth session: finish each set with 1–2 reps left."
+                        SessionKind.EXTRA -> "Log each exercise as you finish it."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -159,23 +164,44 @@ fun SessionScreen(
               }
             }
             item { DateCard(vm) }
-            if (session.template.kind != SessionKind.KEEPER) {
+            if (session.template.kind != SessionKind.KEEPER && session.template.kind != SessionKind.EXTRA) {
                 item { WarmUpCard(session.template) }
             }
-            items(vm.entries, key = { it.planned.exercise.id }) { entry ->
+            if (vm.entries.isEmpty()) {
+                item {
+                    Text(
+                        "Nothing here yet. Add what you did, from the program or your own.",
+                        style = MaterialTheme.typography.bodyMedium, color = mutedText,
+                    )
+                }
+            }
+            items(vm.entries, key = { it.key }) { entry ->
                 val rest = Program.restSecondsFor(session.template.kind, entry.planned.exercise.id)
                 ExerciseCard(
                     entry, rest,
                     onFormCheck = { formFor = entry },
-                    swaps = Swaps.forExercise(entry.planned.exercise.id, vm.entries.map { it.planned.exercise.id }),
+                    swaps = if (entry.planned.isCustom) emptyList() else Swaps.forExercise(entry.planned.exercise.id, vm.entries.map { it.planned.exercise.id }),
                     onSwap = { id -> vm.swap(entry, id) },
+                    recovery = vm.recoveryFor(entry.planned.group),
+                    date = vm.date,
+                    onRemove = if (entry.added) ({ vm.remove(entry) }) else null,
                 ) { vm.startRest(rest) }
             }
             item {
+                OutlinedButton(onClick = { addingExercise = true }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                    Text(if (session.template.kind == SessionKind.EXTRA) "Add an exercise" else "Add an exercise (extra or replacement)")
+                }
+            }
+            item {
                 vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                val logged = vm.entries.size - vm.unmarked
+                Text(
+                    "$logged of ${vm.entries.size} exercises logged",
+                    style = MaterialTheme.typography.labelLarge, color = mutedText,
+                )
                 Button(
-                    onClick = vm::finish,
-                    enabled = !vm.saving,
+                    onClick = { if (vm.unmarked > 0) confirmingUnmarked = true else vm.finish() },
+                    enabled = !vm.saving && vm.entries.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) {
                     Text(
@@ -186,6 +212,30 @@ fun SessionScreen(
                 TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
             }
         }
+    }
+
+    if (addingExercise) {
+        AddExerciseSheet(
+            recovery = vm::recoveryFor,
+            date = vm.date,
+            onPick = { id -> vm.addExercise(id); addingExercise = false },
+            onCustom = { addingExercise = false; addingCustom = true },
+            onDismiss = { addingExercise = false },
+        )
+    }
+    if (addingCustom) {
+        CustomExerciseDialog(
+            onAdd = { n, g, m, s, t, w -> vm.addCustom(n, g, m, s, t, w); addingCustom = false },
+            onDismiss = { addingCustom = false },
+        )
+    }
+    if (confirmingUnmarked) {
+        UnmarkedDialog(
+            count = vm.unmarked,
+            onDone = { confirmingUnmarked = false; vm.finish(com.nathancameron.habit.domain.workout.ExerciseStatus.DONE) },
+            onSkipped = { confirmingUnmarked = false; vm.finish(com.nathancameron.habit.domain.workout.ExerciseStatus.SKIPPED) },
+            onKeepGoing = { confirmingUnmarked = false },
+        )
     }
 
     vm.outcome?.let { OutcomeDialog(it, onClose) }
@@ -280,6 +330,9 @@ private fun ExerciseCard(
     onFormCheck: () -> Unit,
     swaps: List<com.nathancameron.habit.domain.workout.Exercise>,
     onSwap: (String) -> Unit,
+    recovery: com.nathancameron.habit.domain.workout.RecoveryNote? = null,
+    date: java.time.LocalDate = java.time.LocalDate.now(),
+    onRemove: (() -> Unit)? = null,
     onRest: () -> Unit,
 ) {
     var choosingSwap by remember { mutableStateOf(false) }
@@ -312,20 +365,34 @@ private fun ExerciseCard(
     val unit = if (p.exercise.measure == Measure.SECONDS) "s" else "reps"
     val step = if (p.exercise.measure == Measure.SECONDS) 5 else 1
 
+    if (entry.status != null) {
+        // Logged: fold down to a summary line so the next exercise is easy to find.
+        Block(if (entry.status == com.nathancameron.habit.domain.workout.ExerciseStatus.DONE) Blocks.mint else Blocks.neutral, padding = 12.dp) {
+            LoggedSummary(entry, onRemove)
+        }
+        return
+    }
     Block(Blocks.neutral) {
         Column {
             val guide = ExerciseGuides.forExercise(p.exercise.id)
-            Text(p.exercise.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            guide?.let { Text(it.type, style = MaterialTheme.typography.labelMedium, color = mutedText) }
-            Text("Level ${p.level} of ${p.exercise.maxLevel}: ${level.name}", style = MaterialTheme.typography.labelLarge, color = Accent.violet)
-            Text(level.cue, style = MaterialTheme.typography.bodySmall)
-            p.exercise.jointNote?.let {
-                Text("Joint note: $it", style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(p.exercise.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (entry.added) Text("Added", style = MaterialTheme.typography.labelMedium, color = mutedText)
+                onRemove?.let { TextButton(onClick = it) { Text("Remove") } }
             }
-            Text(
-                "Range ${level.min}–${level.max} $unit × ${p.sets}" + if (p.exercise.perSide) " (log your weaker side)" else "",
-                style = MaterialTheme.typography.bodySmall,
-            )
+            RecoveryLine(recovery, date)
+            guide?.let { Text(it.type, style = MaterialTheme.typography.labelMedium, color = mutedText) }
+            if (!p.isCustom) {
+                Text("Level ${p.level} of ${p.exercise.maxLevel}: ${level.name}", style = MaterialTheme.typography.labelLarge, color = Accent.violet)
+                Text(level.cue, style = MaterialTheme.typography.bodySmall)
+                p.exercise.jointNote?.let {
+                    Text("Joint note: $it", style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic)
+                }
+                Text(
+                    "Aim for ${level.min} to ${level.max} $unit, ${p.sets} sets" + if (p.exercise.perSide) " (log your weaker side)" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             Text("Rest ${formatRest(restSeconds)} between sets", style = MaterialTheme.typography.labelLarge)
             guide?.let { HowToSection(it, p.exercise.id) }
             if (swaps.isNotEmpty()) {
@@ -352,6 +419,8 @@ private fun ExerciseCard(
                 )
             }
 
+            WeightRow(entry)
+
             Spacer(Modifier.height(8.dp))
             EffortAndPain(
                 effort = entry.effort,
@@ -359,6 +428,8 @@ private fun ExerciseCard(
                 jointPain = entry.jointPain,
                 onJointPain = { entry.jointPain = it },
             )
+            Spacer(Modifier.height(8.dp))
+            StatusActions(entry)
         }
     }
 }
@@ -371,14 +442,16 @@ fun SetStepper(
     unit: String,
     onChange: (delta: Int) -> Unit,
     trailing: @Composable () -> Unit = {},
+    /** Overrides the "value unit" readout (e.g. "8.5 kg"). */
+    display: String? = null,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.width(48.dp))
+        Text(label, Modifier.width(64.dp))
         FilledTonalButton(onClick = { onChange(-1) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(48.dp)) {
             Text("−", style = MaterialTheme.typography.titleLarge)
         }
         Text(
-            "$value $unit", Modifier.width(76.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            display ?: "$value $unit".trim(), Modifier.width(76.dp).semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
         )
         FilledTonalButton(onClick = { onChange(1) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(48.dp)) {

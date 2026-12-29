@@ -32,12 +32,14 @@ data class Exercise(
 }
 
 /** MAIN and KEEPER run the weekly plan; BONUS is an optional extra (e.g. Arm day) that never replaces them. */
-enum class SessionKind { MAIN, KEEPER, BONUS }
+/** EXTRA holds exercises logged outside the plan (or added on a rest day). */
+enum class SessionKind { MAIN, KEEPER, BONUS, EXTRA }
 
 fun sessionEmoji(kind: SessionKind): String = when (kind) {
     SessionKind.MAIN -> "💪"
     SessionKind.KEEPER -> "✨"
     SessionKind.BONUS -> "💥"
+    SessionKind.EXTRA -> "➕"
 }
 
 data class SessionTemplate(
@@ -272,8 +274,21 @@ object Program {
         ),
     )
 
+    /** Starts empty: you add whatever you did. */
+    val extra = SessionTemplate(
+        id = "extra", name = "Extra exercises", kind = SessionKind.EXTRA, minutes = 0, exerciseIds = emptyList(),
+        description = "Log anything you did outside tonight's plan, or instead of it.",
+    )
+
     val allTemplates: Map<String, SessionTemplate> =
-        (listOf(sessionA, sessionB) + keepers + bonuses).associateBy { it.id }
+        (listOf(sessionA, sessionB) + keepers + bonuses + extra).associateBy { it.id }
+
+    /**
+     * The dumbbell weight a level is written for, per hand, from its name ("2 × 8 kg RDL" → 8,
+     * "20 kg row" → 20). Null for bodyweight and band levels. Used as the default weight to log.
+     */
+    fun levelWeightKg(level: Level): Double? =
+        Regex("(\\d+(?:\\.\\d+)?) kg").find(level.name)?.groupValues?.get(1)?.toDoubleOrNull()
 
     /** Alternate A and B; start with A. */
     fun nextMain(lastMainTemplateId: String?): SessionTemplate =

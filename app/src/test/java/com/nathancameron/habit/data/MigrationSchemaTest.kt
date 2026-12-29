@@ -12,6 +12,7 @@ import com.nathancameron.habit.data.db.MIGRATION_1_2
 import com.nathancameron.habit.data.db.MIGRATION_2_3
 import com.nathancameron.habit.data.db.MIGRATION_3_4
 import com.nathancameron.habit.data.db.MIGRATION_4_5
+import com.nathancameron.habit.data.db.MIGRATION_5_6
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,7 +83,7 @@ class MigrationSchemaTest {
         }
     }
 
-    @Test fun migration4to5AddsFormScoreToExerciseLog() {
+    @Test fun migration4to6AddsFormScoreThenOutcomeColumns() {
         val db = blankDb()
         db.execSQL(
             "CREATE TABLE `session_log` (`id` TEXT NOT NULL, `templateId` TEXT NOT NULL, `kind` TEXT NOT NULL, " +
@@ -101,11 +102,15 @@ class MigrationSchemaTest {
         db.execSQL("INSERT INTO session_log (id, templateId, kind, dateEpochDay, xp, multiplier, updatedAt) VALUES ('s', 'main_a', 'MAIN', 1, 100, 1.0, 0)")
         db.execSQL("INSERT INTO exercise_log (id, sessionId, exerciseId, level, setValues, effort, jointPain, countsForProgression, updatedAt) VALUES ('e', 's', 'push_up', 2, '8,8,8', 'GOOD', 0, 1, 0)")
         MIGRATION_4_5.migrate(db)
+        MIGRATION_5_6.migrate(db)
         assertEquals(TableInfo.read(roomDb(), "exercise_log"), TableInfo.read(db, "exercise_log"))
-        db.query("SELECT formScore, setValues FROM exercise_log WHERE id = 'e'").use { c ->
+        db.query("SELECT formScore, setValues, status, weightKg, customName FROM exercise_log WHERE id = 'e'").use { c ->
             c.moveToFirst()
             assertEquals(true, c.isNull(0))
             assertEquals("8,8,8", c.getString(1))
+            assertEquals("DONE", c.getString(2)) // old logs count as done
+            assertEquals(true, c.isNull(3))
+            assertEquals(true, c.isNull(4))
         }
     }
 }

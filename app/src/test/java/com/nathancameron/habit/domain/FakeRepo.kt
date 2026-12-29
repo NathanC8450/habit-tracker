@@ -49,7 +49,7 @@ class FakeRepo : WorkoutRepository {
     override suspend fun lastValuesAtLevel(exerciseId: String, level: Int): List<Int>? {
         val mains = live().filter { it.kind != SessionKind.KEEPER }.sortedWith(compareBy({ it.date }, { it.createdAt }))
         return mains.flatMap { s -> exercises.filter { it.sessionId == s.id } }
-            .lastOrNull { it.exerciseId == exerciseId && it.level == level }?.setValues
+            .lastOrNull { it.exerciseId == exerciseId && it.level == level && it.status != com.nathancameron.habit.domain.workout.ExerciseStatus.SKIPPED }?.setValues
     }
 
     override suspend fun weekPlan(weekStart: LocalDate): Set<DayOfWeek> = plans[weekStart] ?: emptySet()
@@ -60,7 +60,11 @@ class FakeRepo : WorkoutRepository {
         val id = "s${sessions.size + 1}"
         sessions += LoggedSession(id, templateId, kind, date, xp, multiplier, createdAt = ++clock)
         results.forEachIndexed { i, r ->
-            exercises += LoggedExercise("$id-e$i", id, r.exerciseId, r.level, r.setValues, r.effort, r.jointPain, r.formScore)
+            exercises += LoggedExercise(
+                "$id-e$i", id, r.exerciseId, r.level, r.setValues, r.effort, r.jointPain, r.formScore,
+                status = r.status, skipReason = r.skipReason, weightKg = r.weightKg,
+                customName = r.customName, customGroup = r.customGroup, customMeasure = r.customMeasure,
+            )
         }
         return id
     }

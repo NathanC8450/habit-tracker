@@ -10,6 +10,8 @@ enum class ActivityType(val baseXp: Int) {
     KEEPER(30),
     BONUS(60),
     DOG_WALK(10),
+    /** Exercises logged outside the plan: enough to count, never more than a keeper. */
+    EXTRA(20),
 }
 
 /** How a logged session counts in XP, streaks and stats. */
@@ -17,6 +19,7 @@ fun com.nathancameron.habit.domain.workout.SessionKind.activityType(): ActivityT
     com.nathancameron.habit.domain.workout.SessionKind.MAIN -> ActivityType.MAIN_SESSION
     com.nathancameron.habit.domain.workout.SessionKind.KEEPER -> ActivityType.KEEPER
     com.nathancameron.habit.domain.workout.SessionKind.BONUS -> ActivityType.BONUS
+    com.nathancameron.habit.domain.workout.SessionKind.EXTRA -> ActivityType.EXTRA
 }
 
 data class Activity(val date: LocalDate, val type: ActivityType)

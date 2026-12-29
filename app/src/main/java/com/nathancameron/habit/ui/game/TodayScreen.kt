@@ -129,6 +129,7 @@ fun TodayScreen(
     ) {
         item { StatBlocks(g) }
         item { TonightBlock(h, onStart) }
+        item { RecoveryBlock(service, refreshKey = g.wallet.totalXp) }
         item {
             HabitsBlock(
                 rows = g.habits,
@@ -471,6 +472,13 @@ private fun BonusBlock(onStart: (String) -> Unit) {
     Block(Blocks.neutral) {
         Text("Extra sessions", style = MaterialTheme.typography.titleMedium)
         Text("Optional, about +${ActivityType.BONUS.baseXp} XP each. They don't replace tonight's session.", style = MaterialTheme.typography.bodySmall, color = mutedText)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Log other exercise", style = MaterialTheme.typography.titleSmall)
+                Text("Something you did outside the plan, +${ActivityType.EXTRA.baseXp} XP", style = MaterialTheme.typography.labelSmall, color = mutedText)
+            }
+            androidx.compose.material3.FilledTonalButton(onClick = { onStart(Program.extra.id) }) { Text("Log") }
+        }
         Program.bonuses.forEach { t ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -480,5 +488,24 @@ private fun BonusBlock(onStart: (String) -> Unit) {
                 androidx.compose.material3.FilledTonalButton(onClick = { onStart(t.id) }) { Text("Start") }
             }
         }
+    }
+}
+
+/** Muscle groups that want a break today, from what you've logged. Hidden when everything's fresh. */
+@Composable
+private fun RecoveryBlock(service: WorkoutService, refreshKey: Any?) {
+    var notes by remember { mutableStateOf<List<com.nathancameron.habit.domain.workout.RecoveryNote>>(emptyList()) }
+    LaunchedEffect(refreshKey) { notes = runCatching { service.recovery() }.getOrDefault(emptyList()) }
+    if (notes.isEmpty()) return
+    val today = service.currentDate()
+    Block(Blocks.coral) {
+        Text("Recovery", style = MaterialTheme.typography.titleMedium)
+        notes.forEach { n ->
+            Text(com.nathancameron.habit.domain.workout.Recovery.describe(n, today), style = MaterialTheme.typography.bodyMedium)
+        }
+        Text(
+            "Muscles grow between sessions: about 48 hours between hard work on the same group is the usual guide.",
+            style = MaterialTheme.typography.bodySmall, color = mutedText,
+        )
     }
 }
