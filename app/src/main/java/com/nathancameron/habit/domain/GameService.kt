@@ -75,6 +75,14 @@ class GameService(
 
     suspend fun profile(): Profile? = game.flag(FLAG_PROFILE)?.let(Onboarding::decode)
 
+    /**
+     * Saves profile edits made after setup (limitations, dumbbells, readiness). Starting levels
+     * stay as set up, so editing a limitation never rewrites your progress.
+     */
+    suspend fun saveProfile(profile: Profile) {
+        game.setFlag(FLAG_PROFILE, Onboarding.encode(profile))
+    }
+
     /** Baseline exercise levels the questionnaire picked (empty before setup). */
     suspend fun startingLevels(): Map<String, Int> = Onboarding.decodeLevels(game.flag(FLAG_STARTING_LEVELS))
 

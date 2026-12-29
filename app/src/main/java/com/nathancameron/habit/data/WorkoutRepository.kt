@@ -40,12 +40,14 @@ data class LoggedExercise(
     val customGroup: MuscleGroup? = null,
     val customMeasure: Measure? = null,
     val setWeights: List<Double?> = emptyList(),
+    val pain: Int? = null,
+    val setTypes: List<com.nathancameron.habit.domain.workout.SetType> = emptyList(),
 ) {
     fun toResult() = ExerciseResult(
         exerciseId, level, setValues, effort, jointPain, formScore,
         status = status, skipReason = skipReason, weightKg = weightKg,
         customName = customName, customGroup = customGroup, customMeasure = customMeasure,
-        setWeights = setWeights,
+        setWeights = setWeights, pain = pain, setTypes = setTypes,
     )
 
     /** What to call it on screen. */

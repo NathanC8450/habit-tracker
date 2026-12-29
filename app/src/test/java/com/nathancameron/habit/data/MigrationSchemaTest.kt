@@ -14,6 +14,7 @@ import com.nathancameron.habit.data.db.MIGRATION_3_4
 import com.nathancameron.habit.data.db.MIGRATION_4_5
 import com.nathancameron.habit.data.db.MIGRATION_5_6
 import com.nathancameron.habit.data.db.MIGRATION_6_7
+import com.nathancameron.habit.data.db.MIGRATION_7_8
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -105,6 +106,7 @@ class MigrationSchemaTest {
         MIGRATION_4_5.migrate(db)
         MIGRATION_5_6.migrate(db)
         MIGRATION_6_7.migrate(db)
+        MIGRATION_7_8.migrate(db)
         assertEquals(TableInfo.read(roomDb(), "exercise_log"), TableInfo.read(db, "exercise_log"))
         db.query("SELECT formScore, setValues, status, weightKg, customName, setWeights FROM exercise_log WHERE id = 'e'").use { c ->
             c.moveToFirst()

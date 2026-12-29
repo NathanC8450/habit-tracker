@@ -227,7 +227,7 @@ private fun SessionCard(detail: SessionDetail, onEdit: (LoggedExercise) -> Unit,
                         com.nathancameron.habit.ui.session.weightText(e.setWeights.ifEmpty { listOf(e.weightKg) }) +
                         ", ${e.effort.name.lowercase()}" +
                         (if (e.status == com.nathancameron.habit.domain.workout.ExerciseStatus.MISSED) ", fell short" else "") +
-                        if (e.jointPain) ", joint pain" else ""
+                        (e.pain?.takeIf { it > 0 }?.let { ", joint pain $it of 10" } ?: if (e.jointPain) ", joint pain" else "")
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -264,7 +264,7 @@ private fun EditExerciseDialog(
         }
     }
     var effort by remember(log.id) { mutableStateOf(log.effort) }
-    var pain by remember(log.id) { mutableStateOf(log.jointPain) }
+    var pain by remember(log.id) { mutableStateOf(log.pain ?: if (log.jointPain) com.nathancameron.habit.domain.workout.PainScale.RED_FROM else 0) }
     var status by remember(log.id) { mutableStateOf(log.status) }
     var reason by remember(log.id) { mutableStateOf(log.skipReason) }
     var weightFor by remember { mutableStateOf<Int?>(null) }
@@ -290,8 +290,9 @@ private fun EditExerciseDialog(
                     }
                 } else {
                     values.forEachIndexed { i, v ->
+                        val type = log.setTypes.getOrNull(i) ?: com.nathancameron.habit.domain.workout.SetType.WORKING
                         SetStepper(
-                            label = "Set ${i + 1}",
+                            label = if (type == com.nathancameron.habit.domain.workout.SetType.WORKING) "Set ${i + 1}" else type.short,
                             value = v,
                             unit = if (seconds) "s" else "reps",
                             onChange = { values[i] = (v + it * step).coerceAtLeast(0) },
@@ -328,7 +329,10 @@ private fun EditExerciseDialog(
                         setWeights = if (skipped) emptyList() else weights.toList(),
                         weightKg = if (skipped) null else weights.filterNotNull().maxOrNull(),
                         effort = effort,
-                        jointPain = if (skipped) reason == SkipReason.JOINT_PAIN else pain,
+                        jointPain = if (skipped) reason == SkipReason.JOINT_PAIN else pain >= com.nathancameron.habit.domain.workout.PainScale.RED_FROM,
+                        pain = if (skipped) null else pain,
+                        setTypes = if (skipped || log.setTypes.isEmpty()) emptyList()
+                        else log.setTypes.take(values.size) + List((values.size - log.setTypes.size).coerceAtLeast(0)) { com.nathancameron.habit.domain.workout.SetType.WORKING },
                         status = status,
                         skipReason = if (skipped) reason ?: SkipReason.OTHER else null,
                     ),

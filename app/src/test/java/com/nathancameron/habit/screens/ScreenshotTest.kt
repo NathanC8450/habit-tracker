@@ -144,6 +144,9 @@ class ScreenshotTest {
 
     @Test @Config(qualifiers = "+night") fun innerDark() = inner("dark")
 
+    /** 200% text: the largest Android font size. Nothing should clip or overlap. */
+    @Test @Config(fontScale = 2.0f) fun innerLarge() = inner("large")
+
     @Test @Config(qualifiers = "+night") fun tabsDark() = tour("dark")
 
     @Test @Config(qualifiers = "w412dp-h2400dp-xxhdpi") fun tabsTall() = tour("tall")

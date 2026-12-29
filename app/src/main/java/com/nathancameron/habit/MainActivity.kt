@@ -156,7 +156,7 @@ class MainActivity : ComponentActivity() {
                         onBack = goTabs,
                         onLog = { id -> startSession("extra:$id") },
                     )
-                    current == SETTINGS -> SettingsScreen(c.settingsRepository, c.backup, onBack = goTabs, health = c.health)
+                    current == SETTINGS -> SettingsScreen(c.settingsRepository, c.backup, onBack = goTabs, health = c.health, game = c.gameService)
                     else -> Scaffold(
                         snackbarHost = { SnackbarHost(snackbar) },
                         bottomBar = {

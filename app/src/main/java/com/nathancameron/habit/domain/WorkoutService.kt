@@ -27,6 +27,9 @@ import com.nathancameron.habit.domain.workout.TodayKind
 import com.nathancameron.habit.domain.workout.TodayPlan
 import com.nathancameron.habit.domain.workout.WeekRules
 import com.nathancameron.habit.domain.workout.WeekState
+import com.nathancameron.habit.domain.workout.Restart
+import com.nathancameron.habit.domain.workout.Dumbbells
+import com.nathancameron.habit.domain.workout.Explain
 import java.time.DayOfWeek
 import java.time.LocalDate
 
@@ -41,11 +44,22 @@ data class PlannedExercise(
     val customGroup: MuscleGroup? = null,
     /** What you did last time (any level): shown beside each set. */
     val last: LastTime? = null,
+    /** Why these targets and this weight, in plain words (tap a target to see it). */
+    val why: String = "",
+    /** Flagged joints this exercise loads (from Limitations). */
+    val cautions: List<com.nathancameron.habit.domain.game.Joint> = emptyList(),
+    /** Dumbbells you own, per dumbbell; weights snap to these. */
+    val ownedKg: List<Double> = emptyList(),
 ) {
     val isCustom: Boolean get() = customGroup != null
     val group: MuscleGroup get() = customGroup ?: ExerciseCatalog.groupOf(exercise.id)
 }
-data class PlannedSession(val template: SessionTemplate, val exercises: List<PlannedExercise>)
+data class PlannedSession(
+    val template: SessionTemplate,
+    val exercises: List<PlannedExercise>,
+    /** Days since you last trained, when it's [Restart.AFTER_DAYS] or more: this session is eased. */
+    val restartAfterDays: Int? = null,
+)
 
 data class ExerciseOutcome(val exercise: Exercise, val advice: Advice?)
 data class SessionOutcome(
@@ -68,6 +82,10 @@ class WorkoutService(
     private val repo: WorkoutRepository,
     /** Starting levels from the setup questionnaire; the replay starts from these instead of level 1. */
     private val baselineLevels: suspend () -> Map<String, Int> = { emptyMap() },
+    /** Setup answers: joints to look after and owned dumbbells. */
+    private val profile: suspend () -> com.nathancameron.habit.domain.game.Profile? = { null },
+    /** Workouts other apps saved to Health Connect, as recovery load. */
+    private val outsideLoad: suspend () -> List<LoadEntry> = { emptyList() },
     private val today: () -> LocalDate = { LocalDate.now() },
 ) {
 
@@ -104,28 +122,40 @@ class WorkoutService(
     suspend fun planSession(templateId: String): PlannedSession {
         val template = Program.allTemplates.getValue(templateId)
         val levels = repo.levels()
-        val planned = template.exerciseIds.map { id ->
-            val exercise = Program.exercises.getValue(id)
-            val level = (levels[id] ?: 1).coerceIn(1, exercise.maxLevel)
-            val sets = Program.setsFor(template, exercise)
-            val last = repo.lastValuesAtLevel(id, level)
-            PlannedExercise(
-                exercise, level, sets, ProgressionEngine.targetsFor(exercise, level, sets, last), startWeight(id, exercise.level(level)),
-                last = lastTime(id),
-            )
-        }
-        return PlannedSession(template, planned)
+        val p = profile()
+        val gap = Restart.daysOff(repo.activities().filter { it.type != ActivityType.DOG_WALK }.map { it.date }, today())
+        val easing = gap != null && gap >= Restart.AFTER_DAYS
+        val planned = template.exerciseIds.map { id -> plan(template, id, levels, p, easing) }
+        return PlannedSession(template, planned, restartAfterDays = gap?.takeIf { easing })
     }
 
-    /** Plans one exercise for a session (used when swapping): your level there, sets and targets. */
-    suspend fun planExercise(template: SessionTemplate, exerciseId: String): PlannedExercise {
-        val exercise = Program.exercises.getValue(exerciseId)
-        val level = (repo.levels()[exerciseId] ?: 1).coerceIn(1, exercise.maxLevel)
-        val sets = Program.setsFor(template, exercise)
+    /** Plans one exercise for a session (used when adding or swapping): your level, sets and targets. */
+    suspend fun planExercise(template: SessionTemplate, exerciseId: String): PlannedExercise =
+        plan(template, exerciseId, repo.levels(), profile(), easing = false)
+
+    private suspend fun plan(
+        template: SessionTemplate,
+        id: String,
+        levels: Map<String, Int>,
+        p: com.nathancameron.habit.domain.game.Profile?,
+        easing: Boolean,
+    ): PlannedExercise {
+        val exercise = Program.exercises.getValue(id)
+        val level = (levels[id] ?: 1).coerceIn(1, exercise.maxLevel)
+        val fullSets = Program.setsFor(template, exercise)
+        val sets = if (easing) Restart.sets(fullSets) else fullSets
+        val lastAtLevel = repo.lastValuesAtLevel(id, level)
+        val targets = if (easing) List(sets) { exercise.level(level).min } else ProgressionEngine.targetsFor(exercise, level, sets, lastAtLevel)
+        val owned = p?.dumbbellsKg.orEmpty()
+        val lastKg = repo.lastWeightKg(id)
+        val levelKg = Program.levelWeightKg(exercise.level(level))
+        val weight = Dumbbells.snap(lastKg ?: levelKg, owned)
         return PlannedExercise(
-            exercise, level, sets, ProgressionEngine.targetsFor(exercise, level, sets, repo.lastValuesAtLevel(exerciseId, level)),
-            startWeight(exerciseId, exercise.level(level)),
-            last = lastTime(exerciseId),
+            exercise, level, sets, targets, weight,
+            last = lastTime(id),
+            why = Explain.targets(exercise, level, lastAtLevel, easing) + " " + Explain.weight(lastKg, levelKg, weight, owned),
+            cautions = p?.let { com.nathancameron.habit.domain.game.Onboarding.jointsFor(id, it.joints) }.orEmpty(),
+            ownedKg = owned,
         )
     }
 
@@ -160,7 +190,7 @@ class WorkoutService(
             val light = template.kind == SessionKind.KEEPER || template.kind == SessionKind.EXTRA
             val advice = when {
                 !light -> ProgressionEngine.advise(exercise, r)
-                r.jointPain -> ProgressionEngine.advise(exercise, r)
+                r.jointPain || com.nathancameron.habit.domain.workout.PainScale.zone(r.pain) != com.nathancameron.habit.domain.workout.PainZone.GREEN -> ProgressionEngine.advise(exercise, r)
                 else -> null
             }
             ExerciseOutcome(exercise, advice)
@@ -181,17 +211,17 @@ class WorkoutService(
      */
     suspend fun records(results: List<ExerciseResult>): List<String> {
         val history = repo.sessionDetails().flatMap { it.exercises }.filter { it.status != ExerciseStatus.SKIPPED }
-        return results.filter { it.status != ExerciseStatus.SKIPPED && it.setValues.isNotEmpty() }.mapNotNull { r ->
+        return results.filter { it.status != ExerciseStatus.SKIPPED && it.workingValues.isNotEmpty() }.mapNotNull { r ->
             val past = history.filter { it.exerciseId == r.exerciseId }
             if (past.isEmpty()) return@mapNotNull null // a first time isn't a record
             val name = r.customName ?: Program.exercises[r.exerciseId]?.name ?: return@mapNotNull null
             val unit = if ((r.customMeasure ?: Program.exercises[r.exerciseId]?.measure) == Measure.SECONDS) " s" else " reps"
-            val bestAtLevel = past.filter { it.level == r.level }.flatMap { it.setValues }.maxOrNull()
+            val bestAtLevel = past.filter { it.level == r.level }.flatMap { it.toResult().workingValues }.maxOrNull()
             val heaviest = past.mapNotNull { it.toResult().topWeightKg }.maxOrNull()
             val top = r.topWeightKg
             when {
                 top != null && heaviest != null && top > heaviest -> "$name: heaviest yet, ${fmtKg(top)} kg"
-                bestAtLevel != null && r.setValues.max() > bestAtLevel -> "$name: best set yet at this level, ${r.setValues.max()}$unit"
+                bestAtLevel != null && r.workingValues.max() > bestAtLevel -> "$name: best set yet at this level, ${r.workingValues.max()}$unit"
                 else -> null
             }
         }
@@ -223,9 +253,6 @@ class WorkoutService(
         recomputeLevels()
     }
 
-    private suspend fun startWeight(exerciseId: String, level: Level): Double? =
-        repo.lastWeightKg(exerciseId) ?: Program.levelWeightKg(level)
-
     /** An exercise that isn't in the program: one level, your own sets and rep range. */
     fun planCustom(name: String, group: MuscleGroup, measure: Measure, sets: Int, target: Int, weightKg: Double?): PlannedExercise {
         val e = CustomExercises.exercise(name, measure, sets, target, target)
@@ -235,9 +262,9 @@ class WorkoutService(
     /** Recovery nudges for [date], from everything logged (skipped exercises don't count). */
     suspend fun recovery(date: LocalDate = today()): List<RecoveryNote> = Recovery.notes(loadEntries(), date)
 
-    suspend fun loadEntries(): List<LoadEntry> = repo.sessionDetails().flatMap { d ->
+    suspend fun loadEntries(): List<LoadEntry> = runCatching { outsideLoad() }.getOrDefault(emptyList()) + repo.sessionDetails().flatMap { d ->
         d.exercises.filter { it.status != ExerciseStatus.SKIPPED }.map { e ->
-            LoadEntry(d.session.date, e.customGroup ?: ExerciseCatalog.groupOf(e.exerciseId), e.setValues.count { it > 0 }, d.session.kind)
+            LoadEntry(d.session.date, e.customGroup ?: ExerciseCatalog.groupOf(e.exerciseId), e.toResult().workingValues.count { it > 0 }, d.session.kind)
         }
     }
 

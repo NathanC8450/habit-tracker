@@ -27,7 +27,15 @@ data class ExerciseResult(
     val customMeasure: Measure? = null,
     /** v7: weight per set, per dumbbell, in kg (null = bodyweight for that set). */
     val setWeights: List<Double?> = emptyList(),
+    /** v8: joint pain on a 0–10 scale; null on older logs (use [jointPain]). */
+    val pain: Int? = null,
+    /** v8: type of each set; empty means all working sets. Warm-ups never count for progression. */
+    val setTypes: List<SetType> = emptyList(),
 ) {
+    /** Working sets only: warm-up and drop sets are left out of progression and records. */
+    val workingValues: List<Int>
+        get() = if (setTypes.isEmpty()) setValues else setValues.filterIndexed { i, _ -> (setTypes.getOrNull(i) ?: SetType.WORKING) == SetType.WORKING }
+
     /** The heaviest weight used, for history and PRs. */
     val topWeightKg: Double? get() = setWeights.filterNotNull().maxOrNull() ?: weightKg
 
@@ -96,7 +104,7 @@ object ProgressionEngine {
         val level = exercise.level(result.level)
         val unit = if (exercise.measure == Measure.SECONDS) "s" else " reps"
 
-        if (result.jointPain) {
+        if (result.jointPain || PainScale.zone(result.pain) == PainZone.RED) {
             // (A skip for joint pain arrives here too, via ExerciseResult.forProgression.)
             return if (result.level > 1) {
                 Advice.LevelDown(
@@ -108,7 +116,11 @@ object ProgressionEngine {
             }
         }
 
-        val working = result.setValues.take(exercise.sets)
+        if (PainScale.zone(result.pain) == PainZone.AMBER) {
+            return Advice.Hold("Pain ${result.pain} of 10: stay at this level. Fine if it settles by tomorrow morning; if not, ease off next time.")
+        }
+
+        val working = result.workingValues.take(exercise.sets)
         val completedAllSets = working.size >= exercise.sets
         val allAtTop = completedAllSets && working.all { it >= level.max }
 
@@ -148,4 +160,49 @@ object ProgressionEngine {
             if (previous == null) l.min else (previous + step).coerceIn(l.min, l.max)
         }
     }
+}
+
+/** What a set was for. Warm-ups and drop sets don't count toward levelling up. */
+enum class SetType(val code: String, val label: String, val short: String) {
+    WARM_UP("W", "Warm-up set", "Warm-up"),
+    WORKING("N", "Working set", "Set"),
+    DROP("D", "Drop set", "Drop");
+
+    companion object {
+        fun encode(types: List<SetType>): String? =
+            if (types.isEmpty() || types.all { it == WORKING }) null else types.joinToString(",") { it.code }
+
+        fun decode(raw: String?): List<SetType> =
+            raw?.split(",")?.map { c -> values().firstOrNull { it.code == c.trim() } ?: WORKING } ?: emptyList()
+    }
+}
+
+enum class PainZone(val label: String, val advice: String) {
+    GREEN("Fine", "Carry on. Mild aches that fade are normal."),
+    AMBER("Take care", "OK to finish if it doesn't get worse, but don't add reps or weight. It should settle by tomorrow morning."),
+    RED("Stop", "Stop this exercise. It'll drop a level next time. If pain lasts or keeps coming back, get it checked."),
+}
+
+/**
+ * Joint pain 0–10, using the traffic-light pain-monitoring model from tendon and joint rehab:
+ * 0–2 is safe, 3–5 is acceptable if it settles by the next morning, 6 or more means stop.
+ */
+object PainScale {
+    const val AMBER_FROM = 3
+    const val RED_FROM = 6
+
+    fun zone(pain: Int?): PainZone = when {
+        pain == null || pain < AMBER_FROM -> PainZone.GREEN
+        pain < RED_FROM -> PainZone.AMBER
+        else -> PainZone.RED
+    }
+}
+
+/** Weight suggestions for extra sets, rounded to the nearest half kilo. */
+object SetMath {
+    private fun half(kg: Double) = Math.round(kg * 2) / 2.0
+    /** About half your working weight. */
+    fun warmUpKg(working: Double): Double = half(working * 0.5).coerceAtLeast(0.5)
+    /** About 20% lighter than the set before. */
+    fun dropKg(previous: Double): Double = half(previous * 0.8).coerceAtLeast(0.5)
 }

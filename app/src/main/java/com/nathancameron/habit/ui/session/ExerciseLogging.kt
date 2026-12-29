@@ -162,13 +162,15 @@ fun SetWeightButton(entry: EntryState, index: Int) {
             title = "Set ${index + 1} weight",
             initial = kg ?: entry.weightKg ?: 8.0,
             showApplyToRest = index < entry.weights.lastIndex,
+            owned = entry.planned.ownedKg,
             onSave = { w, rest -> entry.setWeight(index, w, rest); editing = false },
             onDismiss = { editing = false },
         )
     }
 }
 
-/** Half-kilo stepper for one set's weight, per dumbbell. */
+/** Stepper for one set's weight, per dumbbell: half kilos, or between the dumbbells you own. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WeightDialog(
     title: String,
@@ -176,6 +178,8 @@ fun WeightDialog(
     showApplyToRest: Boolean,
     onSave: (kg: Double?, applyToRest: Boolean) -> Unit,
     onDismiss: () -> Unit,
+    /** Owned dumbbells: − and + step between these, and each is one tap away. */
+    owned: List<Double> = emptyList(),
 ) {
     var w by remember { mutableStateOf(initial) }
     var rest by remember { mutableStateOf(true) }
@@ -186,9 +190,14 @@ fun WeightDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SetStepper(
                     label = "Weight", value = 0, unit = "",
-                    onChange = { d -> w = (w + d * 0.5).coerceIn(0.5, 200.0) },
+                    onChange = { d -> w = com.nathancameron.habit.domain.workout.Dumbbells.step(w, owned, up = d > 0) },
                     display = "${formatKg(w)} kg",
                 )
+                if (owned.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        owned.forEach { kg -> FilterChip(selected = w == kg, onClick = { w = kg }, label = { Text("${formatKg(kg)} kg") }) }
+                    }
+                }
                 Text("Per dumbbell, or the total for one bar or kettlebell.", style = MaterialTheme.typography.bodySmall, color = mutedText)
                 if (showApplyToRest) {
                     Row(
@@ -221,6 +230,7 @@ fun ExerciseMenu(
     onMove: (Int) -> Unit,
     onReplace: (() -> Unit)?,
     onRemove: (() -> Unit)?,
+    superset: Pair<String, () -> Unit>? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -228,6 +238,7 @@ fun ExerciseMenu(
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             if (canMoveUp) DropdownMenuItem(text = { Text("Move up") }, onClick = { open = false; onMove(-1) })
             if (canMoveDown) DropdownMenuItem(text = { Text("Move down") }, onClick = { open = false; onMove(1) })
+            superset?.let { (label, action) -> DropdownMenuItem(text = { Text(label) }, onClick = { open = false; action() }) }
             onReplace?.let { DropdownMenuItem(text = { Text("Replace with another exercise") }, onClick = { open = false; it() }) }
             onRemove?.let { DropdownMenuItem(text = { Text("Remove") }, onClick = { open = false; it() }) }
         }

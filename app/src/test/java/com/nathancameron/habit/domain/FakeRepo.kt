@@ -64,7 +64,7 @@ class FakeRepo : WorkoutRepository {
                 "$id-e$i", id, r.exerciseId, r.level, r.setValues, r.effort, r.jointPain, r.formScore,
                 status = r.status, skipReason = r.skipReason, weightKg = r.topWeightKg,
                 customName = r.customName, customGroup = r.customGroup, customMeasure = r.customMeasure,
-                setWeights = r.setWeights,
+                setWeights = r.setWeights, pain = r.pain, setTypes = r.setTypes,
             )
         }
         return id

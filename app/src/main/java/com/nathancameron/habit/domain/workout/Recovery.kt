@@ -4,14 +4,21 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 /** One logged exercise as recovery sees it. */
-data class LoadEntry(val date: LocalDate, val group: MuscleGroup, val sets: Int, val kind: SessionKind)
+data class LoadEntry(
+    val date: LocalDate,
+    val group: MuscleGroup,
+    val sets: Int,
+    val kind: SessionKind,
+    /** Set for workouts from other apps (Health Connect), e.g. "Running, 40 min". */
+    val outside: String? = null,
+)
 
 /** Why a muscle group might want a break. */
 sealed interface RecoveryNote {
     val group: MuscleGroup
 
     /** Hard work on this group in the last 48 hours. */
-    data class Resting(override val group: MuscleGroup, val sets: Double, val lastDate: LocalDate, val readyOn: LocalDate) : RecoveryNote
+    data class Resting(override val group: MuscleGroup, val sets: Double, val lastDate: LocalDate, val readyOn: LocalDate, val outside: List<String> = emptyList()) : RecoveryNote
 
     /** Plenty already today: more sets now add little. */
     data class EnoughToday(override val group: MuscleGroup, val sets: Double) : RecoveryNote
@@ -55,7 +62,8 @@ object Recovery {
                 // Worked hard yesterday (today's own work isn't a reason to rest from today).
                 hardDays.keys.any { it == yesterday } -> {
                     val last = yesterday
-                    notes += RecoveryNote.Resting(group, hardDays.getValue(last), last, last.plusDays(2))
+                    val outside = mine.filter { it.date == last }.mapNotNull { it.outside }.distinct()
+                    notes += RecoveryNote.Resting(group, hardDays.getValue(last), last, last.plusDays(2), outside)
                 }
                 else -> {
                     val days = (0 until STREAK_DAYS).count { d -> mine.any { it.date == today.minusDays(d.toLong()) } }
@@ -74,7 +82,8 @@ object Recovery {
     fun describe(note: RecoveryNote, today: LocalDate): String = when (note) {
         is RecoveryNote.Resting -> {
             val wait = ChronoUnit.DAYS.between(today, note.readyOn)
-            "${note.group.label}: worked hard yesterday (${fmt(note.sets)} sets). " +
+            val what = if (note.outside.isNotEmpty()) note.outside.joinToString(", ") + ", from Health Connect" else "${fmt(note.sets)} sets"
+            "${note.group.label}: worked hard yesterday ($what). " +
                 if (wait <= 1) "Fresh again tomorrow; train something else tonight." else "Fresh again in $wait days."
         }
         is RecoveryNote.EnoughToday -> "${note.group.label}: ${fmt(note.sets)} sets today already. More now adds little; save it for next time."

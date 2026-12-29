@@ -41,6 +41,32 @@ object RestPrefs {
     fun setSound(c: Context, on: Boolean) = prefs(c).edit().putBoolean("sound", on).apply()
     fun setVibrate(c: Context, on: Boolean) = prefs(c).edit().putBoolean("vibrate", on).apply()
     fun setPopup(c: Context, on: Boolean) = prefs(c).edit().putBoolean("popup", on).apply()
+    /** Off by default: reads "Rest over" aloud, for training with the phone out of reach. */
+    fun speak(c: Context) = prefs(c).getBoolean("speak", false)
+    fun setSpeak(c: Context, on: Boolean) = prefs(c).edit().putBoolean("speak", on).apply()
+}
+
+/** Text-to-speech for spoken cues. Starts on first use and stays ready while the app runs. */
+object Voice {
+    private var tts: android.speech.tts.TextToSpeech? = null
+    private var ready = false
+    private var pending: String? = null
+
+    fun say(context: Context, text: String) {
+        val t = tts
+        if (t != null && ready) {
+            t.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "cue")
+            return
+        }
+        pending = text
+        if (t == null) {
+            tts = android.speech.tts.TextToSpeech(context.applicationContext) { status ->
+                ready = status == android.speech.tts.TextToSpeech.SUCCESS
+                if (ready) pending?.let { p -> tts?.speak(p, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "cue") }
+                pending = null
+            }
+        }
+    }
 }
 
 /**
@@ -208,6 +234,7 @@ class RestTimerService : Service() {
                 }
                 runCatching { vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 250, 150, 250), -1)) }
             }
+            if (RestPrefs.speak(c)) runCatching { Voice.say(c, "Rest over. Time for your next set.") }
             if (RestPrefs.sound(c)) {
                 runCatching { RingtoneManager.getRingtone(c, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))?.play() }
             }

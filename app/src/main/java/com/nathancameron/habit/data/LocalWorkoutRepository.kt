@@ -159,6 +159,8 @@ class LocalWorkoutRepository(private val db: AppDatabase) : WorkoutRepository {
             customGroup = customGroup?.name,
             customMeasure = customMeasure?.name,
             setWeights = SetWeights.encode(setWeights),
+            pain = pain,
+            setTypes = com.nathancameron.habit.domain.workout.SetType.encode(setTypes),
         )
         return if (id == null) e else e.copy(id = id)
     }
@@ -172,6 +174,8 @@ class LocalWorkoutRepository(private val db: AppDatabase) : WorkoutRepository {
         customGroup = customGroup?.let { g -> runCatching { MuscleGroup.valueOf(g) }.getOrNull() },
         customMeasure = customMeasure?.let { m -> runCatching { Measure.valueOf(m) }.getOrNull() },
         setWeights = SetWeights.decode(setWeights, setValues.size, weightKg),
+        pain = pain,
+        setTypes = com.nathancameron.habit.domain.workout.SetType.decode(setTypes),
     )
 
     override suspend fun lastLog(exerciseId: String): LoggedExercise? = dao.lastLog(exerciseId)?.toLogged()

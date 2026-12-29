@@ -6,6 +6,9 @@ import android.net.Uri
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.ExerciseSegment
+import com.nathancameron.habit.domain.workout.LoadEntry
+import com.nathancameron.habit.domain.workout.OutsideWorkouts
 import androidx.health.connect.client.records.HeightRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
@@ -77,25 +80,62 @@ class HealthData(private val context: Context) {
         }.getOrNull()
     }
 
-    /** Saves a finished strength workout. Returns false if not allowed or not available. */
-    suspend fun writeWorkout(title: String, start: Instant, end: Instant): Boolean {
+    /** One exercise within a workout, for Health Connect's per-exercise segments. */
+    data class Segment(val exerciseId: String, val start: Instant, val end: Instant, val reps: Int)
+
+    /**
+     * Saves a finished strength workout, with one segment per exercise when timings are known
+     * (Health Connect then shows "Squat 3 × 10" and so on). If the segments are refused, the
+     * workout is saved without them. Returns false if not allowed or not available.
+     */
+    suspend fun writeWorkout(title: String, start: Instant, end: Instant, segments: List<Segment> = emptyList()): Boolean {
         val c = client ?: return false
         if (HealthPermission.getWritePermission(ExerciseSessionRecord::class) !in granted()) return false
         val offset: ZoneOffset = ZoneId.systemDefault().rules.getOffset(start)
-        return runCatching {
-            c.insertRecords(
-                listOf(
-                    ExerciseSessionRecord(
-                        startTime = start, startZoneOffset = offset,
-                        endTime = end, endZoneOffset = offset,
-                        exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING,
-                        title = title,
-                        metadata = Metadata.manualEntry(),
-                    ),
-                ),
-            )
-            true
-        }.getOrDefault(false)
+        fun record(withSegments: Boolean) = ExerciseSessionRecord(
+            startTime = start, startZoneOffset = offset,
+            endTime = end, endZoneOffset = offset,
+            exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING,
+            title = title,
+            metadata = Metadata.manualEntry(),
+            segments = if (withSegments) toSegments(segments, start, end) else emptyList(),
+        )
+        return runCatching { c.insertRecords(listOf(record(true))); true }.getOrNull()
+            ?: runCatching { c.insertRecords(listOf(record(false))); true }.getOrDefault(false)
+    }
+
+    private fun toSegments(segments: List<Segment>, start: Instant, end: Instant): List<ExerciseSegment> {
+        var cursor = start
+        return segments.sortedBy { it.start }.mapNotNull { s ->
+            val from = maxOf(s.start, cursor)
+            val to = minOf(s.end, end)
+            if (!to.isAfter(from)) return@mapNotNull null
+            cursor = to
+            ExerciseSegment(startTime = from, endTime = to, segmentType = SEGMENT_TYPES[s.exerciseId] ?: ExerciseSegment.EXERCISE_SEGMENT_TYPE_OTHER_WORKOUT, repetitions = s.reps)
+        }
+    }
+
+    private var outsideCache: Pair<Long, List<LoadEntry>>? = null
+
+    /**
+     * Workouts other apps saved in the last three days (runs, rides, swims...), as recovery load.
+     * Our own workouts are skipped, since they're already in the log. Cached for five minutes.
+     */
+    suspend fun outsideLoad(zone: ZoneId = ZoneId.systemDefault()): List<LoadEntry> {
+        outsideCache?.let { (at, v) -> if (System.currentTimeMillis() - at < 5 * 60_000) return v }
+        val c = client ?: return emptyList()
+        if (HealthPermission.getReadPermission(ExerciseSessionRecord::class) !in granted()) return emptyList()
+        val since = LocalDate.now(zone).minusDays(3).atStartOfDay(zone).toInstant()
+        val records = runCatching {
+            c.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, TimeRangeFilter.after(since))).records
+        }.getOrNull() ?: return emptyList()
+        val load = records.filter { it.metadata.dataOrigin.packageName != context.packageName }.flatMap { r ->
+            val kind = OUTSIDE_KINDS[r.exerciseType] ?: return@flatMap emptyList()
+            val minutes = java.time.Duration.between(r.startTime, r.endTime).toMinutes()
+            OutsideWorkouts.load(kind, r.startTime.atZone(zone).toLocalDate(), minutes)
+        }
+        outsideCache = System.currentTimeMillis() to load
+        return load
     }
 
     /** Play Store page for Health Connect (Android 13 and older, or when it needs an update). */
@@ -111,5 +151,36 @@ class HealthData(private val context: Context) {
 
     companion object {
         const val PROVIDER = "com.google.android.apps.healthdata"
+
+        /** Our exercises as Health Connect segment types; anything else is "other workout". */
+        private val SEGMENT_TYPES = mapOf(
+            "goblet_box_squat" to ExerciseSegment.EXERCISE_SEGMENT_TYPE_SQUAT,
+            "wall_sit" to ExerciseSegment.EXERCISE_SEGMENT_TYPE_SQUAT,
+            "rdl" to ExerciseSegment.EXERCISE_SEGMENT_TYPE_DEADLIFT,
+            "db_row" to ExerciseSegment.EXERCISE_SEGMENT_TYPE_DUMBBELL_ROW,
+            "glute_bridge" to ExerciseSegment.EXERCISE_SEGMENT_TYPE_HIP_THRUST,
+            "split_squat" to ExerciseSegment.EXERCISE_SEGMENT_TYPE_LUNGE,
+            "ohp" to ExerciseSegment.EXERCISE_SEGMENT_TYPE_SHOULDER_PRESS,
+            "side_plank" to ExerciseSegment.EXERCISE_SEGMENT_TYPE_PLANK,
+            "db_curl" to ExerciseSegment.EXERCISE_SEGMENT_TYPE_ARM_CURL,
+            "hammer_curl" to ExerciseSegment.EXERCISE_SEGMENT_TYPE_ARM_CURL,
+            "overhead_tri_ext" to ExerciseSegment.EXERCISE_SEGMENT_TYPE_DUMBBELL_TRICEPS_EXTENSION_TWO_ARM,
+            "floor_tri_ext" to ExerciseSegment.EXERCISE_SEGMENT_TYPE_DUMBBELL_TRICEPS_EXTENSION_TWO_ARM,
+        )
+
+        private val OUTSIDE_KINDS = mapOf(
+            ExerciseSessionRecord.EXERCISE_TYPE_RUNNING to OutsideWorkouts.Kind.RUN,
+            ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL to OutsideWorkouts.Kind.RUN,
+            ExerciseSessionRecord.EXERCISE_TYPE_BIKING to OutsideWorkouts.Kind.CYCLE,
+            ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY to OutsideWorkouts.Kind.CYCLE,
+            ExerciseSessionRecord.EXERCISE_TYPE_HIKING to OutsideWorkouts.Kind.HIKE,
+            ExerciseSessionRecord.EXERCISE_TYPE_SOCCER to OutsideWorkouts.Kind.SPORT,
+            ExerciseSessionRecord.EXERCISE_TYPE_BASKETBALL to OutsideWorkouts.Kind.SPORT,
+            ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL to OutsideWorkouts.Kind.SWIM,
+            ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_OPEN_WATER to OutsideWorkouts.Kind.SWIM,
+            ExerciseSessionRecord.EXERCISE_TYPE_ROWING to OutsideWorkouts.Kind.ROW,
+            ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE to OutsideWorkouts.Kind.ROW,
+            ExerciseSessionRecord.EXERCISE_TYPE_ROCK_CLIMBING to OutsideWorkouts.Kind.CLIMB,
+        )
     }
 }

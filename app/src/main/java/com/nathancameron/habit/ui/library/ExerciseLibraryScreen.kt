@@ -74,6 +74,9 @@ fun ExerciseLibraryScreen(
     var selectedId by rememberSaveable { mutableStateOf(initialExerciseId) }
     var query by rememberSaveable { mutableStateOf("") }
     var group by rememberSaveable { mutableStateOf<MuscleGroup?>(null) }
+    var lessonId by rememberSaveable { mutableStateOf<String?>(null) }
+    val lesson = lessonId?.let { com.nathancameron.habit.domain.workout.Lessons.byId(it) }
+    BackHandler(enabled = lesson != null) { lessonId = null }
 
     val selected = entries.firstOrNull { it.exercise.id == selectedId }
     var practising by remember { mutableStateOf<String?>(null) }
@@ -87,6 +90,10 @@ fun ExerciseLibraryScreen(
     BackHandler(enabled = selected != null && initialExerciseId == null) { selectedId = null }
 
     Scaffold { padding ->
+        if (lesson != null) {
+            LessonDetail(lesson, Modifier.padding(padding)) { lessonId = null }
+            return@Scaffold
+        }
         if (selected != null) {
             val progress by androidx.compose.runtime.produceState(emptyList<com.nathancameron.habit.domain.workout.ProgressPoint>(), selected.exercise.id) {
                 repo.observeSessionDetails().collect { details ->
@@ -130,6 +137,12 @@ fun ExerciseLibraryScreen(
             if (!filtering && tonightEntries.isNotEmpty()) {
                 item { SectionTitle("Tonight: ${tonight?.let(ExerciseCatalog::shortName) ?: ""}") }
                 items(tonightEntries, key = { "tonight-" + it.exercise.id }) { ExerciseRow(it) { selectedId = it.exercise.id } }
+            }
+            if (!filtering) {
+                item { SectionTitle("Learn the basics") }
+                items(com.nathancameron.habit.domain.workout.Lessons.ALL, key = { "lesson-" + it.id }) { l ->
+                    LessonRow(l) { lessonId = l.id }
+                }
             }
             if (filtering) {
                 item { SectionTitle(if (results.isEmpty()) "No exercises match. Try another word." else "${results.size} exercises") }

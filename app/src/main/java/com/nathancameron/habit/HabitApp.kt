@@ -29,7 +29,12 @@ class AppContainer(app: Application) {
     val gameRepository: GameRepository = LocalGameRepository(database)
     val gameService = GameService(gameRepository, workoutRepository)
     /** Replays workout levels from the questionnaire's starting levels rather than level 1. */
-    val workoutService = WorkoutService(workoutRepository, { gameService.startingLevels() })
+    val workoutService = WorkoutService(
+        workoutRepository,
+        baselineLevels = { gameService.startingLevels() },
+        profile = { gameService.profile() },
+        outsideLoad = { health.outsideLoad() },
+    )
     val celebrations = Celebrations(gameService)
     val backup = BackupManager(app, database, workoutRepository, gameRepository)
     val health = com.nathancameron.habit.data.health.HealthData(app)

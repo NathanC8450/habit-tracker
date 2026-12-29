@@ -34,7 +34,39 @@ data class Profile(
     val pushups: PushupBand = PushupBand.ZERO_TWO,
     val experience: Experience = Experience.NEW,
     val joints: Set<Joint> = emptySet(),
+    /** The PAR-Q+ pre-exercise check. Only the outcome is kept, not the answers. */
+    val readiness: Readiness = Readiness.UNANSWERED,
+    /** Dumbbell weights you own, per dumbbell, in kg. Weights snap to these. */
+    val dumbbellsKg: List<Double> = emptyList(),
 )
+
+enum class Readiness { UNANSWERED, CLEAR, CHECK_FIRST }
+
+/**
+ * The seven general-health questions of the PAR-Q+ (the standard pre-exercise screen), in plain
+ * words. Any "yes" means: talk to a doctor or physio before starting, and show them the plan.
+ */
+object ReadinessCheck {
+    val QUESTIONS = listOf(
+        "Has a doctor ever said you have a heart condition or high blood pressure?",
+        "Do you get chest pain at rest, in daily life, or when you're active?",
+        "Have you lost your balance from dizziness, or passed out, in the last 12 months?",
+        "Have you been diagnosed with any other long-term medical condition?",
+        "Do you take prescribed medicine for a long-term condition?",
+        "Do you have a bone, joint or muscle problem that more activity could make worse?",
+        "Has a doctor said you should only exercise with medical supervision?",
+    )
+
+    fun outcome(answers: List<Boolean?>): Readiness = when {
+        answers.any { it == true } -> Readiness.CHECK_FIRST
+        answers.size == QUESTIONS.size && answers.all { it == false } -> Readiness.CLEAR
+        else -> Readiness.UNANSWERED
+    }
+
+    const val NOT_MEDICAL_ADVICE =
+        "This app gives general fitness guidance, not medical advice. Stop and get help if you feel chest pain, faintness, " +
+            "unusual breathlessness or sharp joint pain."
+}
 
 data class HabitSuggestion(val emoji: String, val name: String, val tier: Tier, val goals: Set<Goal>)
 
@@ -57,6 +89,17 @@ object Onboarding {
 
     /** Pre-ticked suggestions for a goal: up to 5, so the first day isn't overwhelming. */
     fun suggestedFor(goal: Goal): List<HabitSuggestion> = SUGGESTIONS.filter { goal in it.goals }.take(5)
+
+    /** Exercises that load each joint most; flagged joints keep these on supported versions. */
+    fun sensitiveTo(joint: Joint): Set<String> = when (joint) {
+        Joint.KNEES -> KNEE_SENSITIVE
+        Joint.BACK -> BACK_SENSITIVE
+        Joint.SHOULDERS -> SHOULDER_SENSITIVE
+        Joint.WRISTS -> WRIST_SENSITIVE
+    }
+
+    /** Which of [joints] an exercise loads. */
+    fun jointsFor(exerciseId: String, joints: Set<Joint>): List<Joint> = joints.filter { exerciseId in sensitiveTo(it) }
 
     private val KNEE_SENSITIVE = setOf("goblet_box_squat", "split_squat", "wall_sit")
     private val BACK_SENSITIVE = setOf("rdl")
@@ -105,6 +148,8 @@ object Onboarding {
         "pushups" to p.pushups.name,
         "experience" to p.experience.name,
         "joints" to p.joints.joinToString(",") { it.name },
+        "readiness" to p.readiness.name,
+        "dumbbells" to p.dumbbellsKg.joinToString(","),
     ).joinToString(";") { (k, v) -> "$k=$v" }
 
     fun decode(raw: String): Profile {
@@ -125,6 +170,8 @@ object Onboarding {
             pushups = enumOr(PushupBand.values(), "pushups", PushupBand.ZERO_TWO),
             experience = enumOr(Experience.values(), "experience", Experience.NEW),
             joints = m["joints"].orEmpty().split(",").mapNotNull { n -> Joint.values().firstOrNull { it.name == n } }.toSet(),
+            readiness = enumOr(Readiness.values(), "readiness", Readiness.UNANSWERED),
+            dumbbellsKg = m["dumbbells"].orEmpty().split(",").mapNotNull { it.toDoubleOrNull() }.distinct().sorted(),
         )
     }
 

@@ -21,10 +21,10 @@ object ExerciseProgress {
         var heaviest: Double? = null
         var first = true
         return logs
-            .filter { (_, r) -> r.status != ExerciseStatus.SKIPPED && r.setValues.isNotEmpty() }
+            .filter { (_, r) -> r.status != ExerciseStatus.SKIPPED && r.workingValues.isNotEmpty() }
             .sortedBy { it.first }
             .map { (date, r) ->
-                val best = r.setValues.max()
+                val best = r.workingValues.max()
                 val top = r.topWeightKg
                 val prevBest = bestAtLevel[r.level]
                 val record = !first && (

@@ -71,6 +71,10 @@ data class ExerciseLogEntity(
     val customMeasure: String? = null,
     /** v7: weight per set, comma-separated kg, empty for a bodyweight set ("8,8,10" or ",,"). */
     val setWeights: String? = null,
+    /** v8: joint pain 0–10 (null on older logs). */
+    val pain: Int? = null,
+    /** v8: set types as text, "W,N,N,D" (null = all normal working sets). */
+    val setTypes: String? = null,
 )
 
 /** Current working level per exercise. */

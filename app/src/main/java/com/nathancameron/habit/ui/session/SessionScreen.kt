@@ -78,6 +78,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 
@@ -172,6 +175,23 @@ fun SessionScreen(
               }
             }
             item { DateCard(vm) }
+            session.restartAfterDays?.let { days ->
+                item {
+                    Block(Blocks.sun, padding = 12.dp) {
+                        Column {
+                            Text("Welcome back: a gentle restart", fontWeight = FontWeight.Bold)
+                            Text(
+                                "$days days since your last workout, so today is eased: bottom of each range and one set fewer. " +
+                                    "Your levels haven't changed, and next time is back to normal.",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+            }
+            if (session.exercises.isNotEmpty() && session.restartAfterDays == null) {
+                item { AdaptRow(vm.adapt, vm::adapt) }
+            }
             if (session.template.kind != SessionKind.KEEPER && session.template.kind != SessionKind.EXTRA) {
                 item { WarmUpCard(session.template) }
             }
@@ -197,6 +217,9 @@ fun SessionScreen(
                     canMoveDown = index < vm.entries.lastIndex,
                     onMove = { vm.move(entry, it) },
                     onReplace = { replacing = entry },
+                    next = vm.entries.getOrNull(index + 1),
+                    previous = vm.entries.getOrNull(index - 1),
+                    onSuperset = { vm.toggleSuperset(entry) },
                 ) { vm.startRest(context, rest) }
             }
             item {
@@ -317,6 +340,21 @@ private fun RestBar(vm: SessionViewModel) {
     }
 }
 
+/** Shrink today's session before you start: short on time, or low energy. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun AdaptRow(current: com.nathancameron.habit.domain.workout.Adapt, onPick: (com.nathancameron.habit.domain.workout.Adapt) -> Unit) {
+    Column {
+        Text("How's today?", style = MaterialTheme.typography.labelLarge)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            com.nathancameron.habit.domain.workout.Adapt.values().forEach { a ->
+                FilterChip(selected = current == a, onClick = { onPick(a) }, label = { Text(a.label) })
+            }
+        }
+        Text(current.help + " Exercises you've already logged stay as they are.", style = MaterialTheme.typography.bodySmall, color = mutedText)
+    }
+}
+
 @Composable
 private fun RestOverBar() {
     Block(Blocks.mint, Modifier.navigationBarsPadding().padding(12.dp)) {
@@ -369,8 +407,22 @@ private fun ExerciseCard(
     canMoveDown: Boolean = false,
     onMove: (Int) -> Unit = {},
     onReplace: (() -> Unit)? = null,
+    next: EntryState? = null,
+    previous: EntryState? = null,
+    onSuperset: () -> Unit = {},
     onRest: () -> Unit,
 ) {
+    var showingWhy by remember { mutableStateOf(false) }
+    if (showingWhy) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showingWhy = false },
+            title = { Text("Why these targets") },
+            text = { Text(entry.planned.why) },
+            confirmButton = { TextButton(onClick = { showingWhy = false }) { Text("Got it") } },
+        )
+    }
+    val pairedFromPrevious = previous?.supersetWithNext == true
+    val pairedWithNext = entry.supersetWithNext && next != null
     var choosingSwap by remember { mutableStateOf(false) }
     if (choosingSwap) {
         androidx.compose.material3.AlertDialog(
@@ -414,7 +466,29 @@ private fun ExerciseCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(p.exercise.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (entry.added) Text("Added", style = MaterialTheme.typography.labelMedium, color = mutedText)
-                ExerciseMenu(p.exercise.name, canMoveUp, canMoveDown, onMove, onReplace, onRemove)
+                ExerciseMenu(
+                    p.exercise.name, canMoveUp, canMoveDown, onMove, onReplace, onRemove,
+                    superset = next?.takeIf {
+                        com.nathancameron.habit.domain.workout.Supersets.canPair(p.exercise.id, it.planned.exercise.id) && !pairedFromPrevious
+                    }?.let { n -> (if (entry.supersetWithNext) "Stop the superset" else "Superset with ${n.planned.exercise.name}") to onSuperset },
+                )
+            }
+            when {
+                pairedWithNext -> Text(
+                    "Superset with ${next!!.planned.exercise.name}: do a set of this, then a set of that, then rest.",
+                    style = MaterialTheme.typography.labelLarge, color = Accent.violet,
+                )
+                pairedFromPrevious -> Text(
+                    "Superset with ${previous!!.planned.exercise.name}: rest after each pair.",
+                    style = MaterialTheme.typography.labelLarge, color = Accent.violet,
+                )
+            }
+            if (p.cautions.isNotEmpty()) {
+                Text(
+                    "Looking after your " + p.cautions.joinToString(" and ") { it.label.lowercase() } +
+                        ": slow reps, a range that feels comfortable, and stop at pain 6.",
+                    style = MaterialTheme.typography.bodySmall, color = Accent.coral,
+                )
             }
             RecoveryLine(recovery, date)
             LastTimeLine(entry)
@@ -429,6 +503,9 @@ private fun ExerciseCard(
                     "Aim for ${level.min} to ${level.max} $unit, ${p.sets} sets" + if (p.exercise.perSide) " (log your weaker side)" else "",
                     style = MaterialTheme.typography.bodySmall,
                 )
+                if (p.why.isNotBlank()) {
+                    TextButton(onClick = { showingWhy = true }, contentPadding = PaddingValues(0.dp)) { Text("Why these targets?") }
+                }
             }
             Text("Rest ${formatRest(restSeconds)} between sets", style = MaterialTheme.typography.labelLarge)
             guide?.let { HowToSection(it, p.exercise.id) }
@@ -447,24 +524,44 @@ private fun ExerciseCard(
             Spacer(Modifier.height(8.dp))
 
             entry.values.forEachIndexed { i, value ->
+                val type = entry.types.getOrNull(i) ?: com.nathancameron.habit.domain.workout.SetType.WORKING
+                val working = entry.types.take(i + 1).count { it == com.nathancameron.habit.domain.workout.SetType.WORKING }
+                val label = if (type == com.nathancameron.habit.domain.workout.SetType.WORKING) "Set $working" else type.short
                 SetStepper(
-                    label = "Set ${i + 1}",
+                    label = label,
                     value = value,
                     unit = unit,
                     onChange = { entry.values[i] = (value + it * step).coerceAtLeast(0) },
                     trailing = { SetWeightButton(entry, i) },
                 )
+                if (type != com.nathancameron.habit.domain.workout.SetType.WORKING) {
+                    TextButton(onClick = { entry.removeSet(i) }) { Text("Remove this ${type.label.lowercase()}") }
+                }
             }
-            androidx.compose.material3.OutlinedButton(onClick = onRest, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                Text("Start ${formatRest(restSeconds)} rest")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (entry.types.none { it == com.nathancameron.habit.domain.workout.SetType.WARM_UP }) {
+                    TextButton(onClick = entry::addWarmUp) { Text("Add warm-up set") }
+                }
+                TextButton(onClick = entry::addDropSet) { Text("Add drop set") }
+            }
+            Text(
+                "Warm-up and drop sets are logged but don't count toward levelling up.",
+                style = MaterialTheme.typography.bodySmall, color = mutedText,
+            )
+            if (pairedWithNext) {
+                Text("No rest here: go straight to ${next!!.planned.exercise.name}.", style = MaterialTheme.typography.bodySmall, color = mutedText)
+            } else {
+                androidx.compose.material3.OutlinedButton(onClick = onRest, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                    Text(if (pairedFromPrevious) "Start ${formatRest(restSeconds)} rest after the pair" else "Start ${formatRest(restSeconds)} rest")
+                }
             }
 
             Spacer(Modifier.height(8.dp))
             EffortAndPain(
                 effort = entry.effort,
                 onEffort = { entry.effort = it },
-                jointPain = entry.jointPain,
-                onJointPain = { entry.jointPain = it },
+                pain = entry.pain,
+                onPain = { entry.pain = it },
             )
             Spacer(Modifier.height(8.dp))
             StatusActions(entry)
@@ -484,16 +581,17 @@ fun SetStepper(
     display: String? = null,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.width(64.dp))
-        FilledTonalButton(onClick = { onChange(-1) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(48.dp)) {
-            Text("−", style = MaterialTheme.typography.titleLarge)
+        Text(label, Modifier.width(72.dp).clearAndSetSemantics {})
+        FilledTonalButton(onClick = { onChange(-1) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(48.dp).semantics { contentDescription = "Less, $label" }) {
+            Text("−", style = MaterialTheme.typography.titleLarge, modifier = Modifier.clearAndSetSemantics {})
         }
         Text(
-            display ?: "$value $unit".trim(), Modifier.width(76.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            display ?: "$value $unit".trim(),
+            Modifier.width(76.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = "$label: " + (display ?: "$value $unit".trim()) },
             style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
         )
-        FilledTonalButton(onClick = { onChange(1) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(48.dp)) {
-            Text("+", style = MaterialTheme.typography.titleLarge)
+        FilledTonalButton(onClick = { onChange(1) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(48.dp).semantics { contentDescription = "More, $label" }) {
+            Text("+", style = MaterialTheme.typography.titleLarge, modifier = Modifier.clearAndSetSemantics {})
         }
         trailing()
     }
@@ -501,7 +599,7 @@ fun SetStepper(
 
 /** Effort chips and the joint-pain tick; shared with the history edit dialog. */
 @Composable
-fun EffortAndPain(effort: Effort, onEffort: (Effort) -> Unit, jointPain: Boolean, onJointPain: (Boolean) -> Unit) {
+fun EffortAndPain(effort: Effort, onEffort: (Effort) -> Unit, pain: Int, onPain: (Int) -> Unit) {
     Text("How did it feel?", style = MaterialTheme.typography.labelLarge)
     Text("Easy: 3 or more reps left. Good: about 2 left. Grind: 0 or 1 left.", style = MaterialTheme.typography.bodySmall, color = mutedText)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -509,9 +607,38 @@ fun EffortAndPain(effort: Effort, onEffort: (Effort) -> Unit, jointPain: Boolean
             FilterChip(selected = effort == e, onClick = { onEffort(e) }, label = { Text(label) })
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked = jointPain, onCheckedChange = onJointPain)
-        Text("Joint pain (not muscle burn)", style = MaterialTheme.typography.bodyMedium)
+    PainPicker(pain, onPain)
+}
+
+/** Joint pain 0–10 with traffic-light advice. Muscle burn doesn't count. */
+@Composable
+fun PainPicker(pain: Int, onPain: (Int) -> Unit) {
+    val zone = com.nathancameron.habit.domain.workout.PainScale.zone(pain)
+    Spacer(Modifier.height(8.dp))
+    Text("Joint pain, 0 to 10", style = MaterialTheme.typography.labelLarge)
+    Text("Pain in the joint itself, not muscle burn. 0 is none.", style = MaterialTheme.typography.bodySmall, color = mutedText)
+    androidx.compose.material3.Slider(
+        value = pain.toFloat(),
+        onValueChange = { onPain(it.toInt()) },
+        valueRange = 0f..10f,
+        steps = 9,
+        modifier = Modifier.fillMaxWidth().semantics {
+            contentDescription = "Joint pain"
+            stateDescription = "$pain of 10, ${zone.label.lowercase()}"
+        },
+    )
+    if (pain > 0) {
+        val colors = when (zone) {
+            com.nathancameron.habit.domain.workout.PainZone.GREEN -> Blocks.mint
+            com.nathancameron.habit.domain.workout.PainZone.AMBER -> Blocks.sun
+            com.nathancameron.habit.domain.workout.PainZone.RED -> Blocks.coral
+        }
+        Block(colors, padding = 12.dp, modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+            Column {
+                Text("$pain of 10: ${zone.label}", fontWeight = FontWeight.Bold)
+                Text(zone.advice, style = MaterialTheme.typography.bodySmall)
+            }
+        }
     }
 }
 

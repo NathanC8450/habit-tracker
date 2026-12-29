@@ -71,6 +71,7 @@ fun SettingsScreen(
     backup: BackupManager,
     onBack: () -> Unit,
     health: com.nathancameron.habit.data.health.HealthData? = null,
+    game: com.nathancameron.habit.domain.GameService? = null,
 ) {
     val vm: SettingsViewModel = viewModel(factory = viewModelFactory { initializer { SettingsViewModel(settings) } })
     val time by vm.reminderTime.collectAsStateWithLifecycle()
@@ -108,6 +109,7 @@ fun SettingsScreen(
                     }
                 }
             }
+            game?.let { g -> item { LimitationsCard(g) } }
             item { RestTimerCard() }
             health?.let { h -> item { com.nathancameron.habit.ui.health.HealthConnectCard(h) } }
             item { BackupCard(backup) }
@@ -194,6 +196,7 @@ private fun RestTimerCard() {
             RestToggle("Sound", prefs.sound(context)) { prefs.setSound(context, it) }
             RestToggle("Vibration", prefs.vibrate(context)) { prefs.setVibrate(context, it) }
             RestToggle("On-screen notice", prefs.popup(context)) { prefs.setPopup(context, it) }
+            RestToggle("Say it out loud", prefs.speak(context)) { prefs.setSpeak(context, it) }
         }
     }
 }

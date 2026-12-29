@@ -109,6 +109,13 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
     }
 }
 
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `exercise_log` ADD COLUMN `pain` INTEGER")
+        db.execSQL("ALTER TABLE `exercise_log` ADD COLUMN `setTypes` TEXT")
+    }
+}
+
 /** Per-set weights as stored text: "8,8,10", with an empty slot for a set without weight. */
 object SetWeights {
     fun encode(weights: List<Double?>): String? =
@@ -145,11 +152,11 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
 
     companion object {
-        const val VERSION = 7
+        const val VERSION = 8
 
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "habit.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .build()
     }
 }

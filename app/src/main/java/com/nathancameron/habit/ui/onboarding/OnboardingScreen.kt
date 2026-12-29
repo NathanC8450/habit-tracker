@@ -60,16 +60,18 @@ import com.nathancameron.habit.domain.game.Joint
 import com.nathancameron.habit.domain.game.Onboarding
 import com.nathancameron.habit.domain.game.Profile
 import com.nathancameron.habit.domain.game.PushupBand
+import com.nathancameron.habit.domain.game.Readiness
+import com.nathancameron.habit.domain.game.ReadinessCheck
 import com.nathancameron.habit.reminders.ReminderScheduler
 import com.nathancameron.habit.ui.game.TierLabel
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
-private const val STEPS = 6
+private const val STEPS = 7
 
 /**
- * Six short steps: name → about you (optional) → goal → fitness → habits → reminder.
+ * Seven short steps: name → readiness check → about you (optional) → goal → fitness → habits → reminder.
  * What each answer changes is said on screen, so nothing is asked "just because".
  */
 @Composable
@@ -93,13 +95,18 @@ fun OnboardingScreen(
     var picks by remember { mutableStateOf(Onboarding.suggestedFor(profile.goal).toSet()) }
     var reminder by remember { mutableStateOf(SettingsRepository.DEFAULT_REMINDER) }
     var saving by remember { mutableStateOf(false) }
+    val readiness = remember { androidx.compose.runtime.mutableStateListOf<Boolean?>().apply { addAll(List(ReadinessCheck.QUESTIONS.size) { null }) } }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
     fun finish() {
         if (saving) return
         saving = true
-        val final = profile.copy(heightCm = heightCm, weightKg = weightKg, heightUnit = heightUnit, weightUnit = weightUnit)
+        val answered = ReadinessCheck.outcome(readiness)
+        val final = profile.copy(
+            heightCm = heightCm, weightKg = weightKg, heightUnit = heightUnit, weightUnit = weightUnit,
+            readiness = if (answered == Readiness.UNANSWERED) profile.readiness else answered,
+        )
         scope.launch {
             game.completeOnboarding(final, Onboarding.SUGGESTIONS.filter { it in picks })
             workout.recomputeLevels()
@@ -136,6 +143,33 @@ fun OnboardingScreen(
                     )
                 }
                 1 -> {
+                    Title("Before you start")
+                    Body("Seven yes-or-no questions from the PAR-Q+, the standard check before starting exercise. Only the outcome is kept, on this phone.")
+                    ReadinessCheck.QUESTIONS.forEachIndexed { i, q ->
+                        Label(q)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            androidx.compose.material3.FilterChip(selected = readiness[i] == false, onClick = { readiness[i] = false }, label = { Text("No") })
+                            androidx.compose.material3.FilterChip(selected = readiness[i] == true, onClick = { readiness[i] = true }, label = { Text("Yes") })
+                        }
+                    }
+                    when (ReadinessCheck.outcome(readiness)) {
+                        Readiness.CHECK_FIRST -> com.nathancameron.habit.ui.theme.Block(com.nathancameron.habit.ui.theme.Blocks.coral, padding = 12.dp) {
+                            Column {
+                                Text("Check with a doctor first", fontWeight = FontWeight.Bold)
+                                Text("You answered yes to at least one question. Talk to a doctor or physio before you start, and show them this plan. You can still set the app up now.")
+                            }
+                        }
+                        Readiness.CLEAR -> com.nathancameron.habit.ui.theme.Block(com.nathancameron.habit.ui.theme.Blocks.mint, padding = 12.dp) {
+                            Column {
+                                Text("You're good to start gently", fontWeight = FontWeight.Bold)
+                                Text("If your health changes, answer these again in Settings.")
+                            }
+                        }
+                        Readiness.UNANSWERED -> Body("You can skip this, but it only takes a minute.")
+                    }
+                    Text(ReadinessCheck.NOT_MEDICAL_ADVICE, style = MaterialTheme.typography.bodySmall)
+                }
+                2 -> {
                     Title("About you")
                     Body("Optional. Stored only on this phone, for future progress tracking. It doesn't change your plan today.")
                     ChipRow(HeightUnit.values().toList(), { it.label }, { it == heightUnit }) { heightUnit = it }
@@ -166,7 +200,7 @@ fun OnboardingScreen(
                     Label("Gender")
                     ChipRow(Gender.values().toList(), { it.label }, { it == profile.gender }) { profile = profile.copy(gender = it) }
                 }
-                2 -> {
+                3 -> {
                     Title("What's your main goal?")
                     Body("This picks your suggested habits. You can change them any time.")
                     Goal.values().forEach { g ->
@@ -176,7 +210,7 @@ fun OnboardingScreen(
                         }
                     }
                 }
-                3 -> {
+                4 -> {
                     Title("Where are you starting?")
                     Body("Sets your starting level on each exercise, so session one is challenging but doable.")
                     Label("How many proper push-ups can you do right now?")
@@ -189,7 +223,7 @@ fun OnboardingScreen(
                     }
                     Body("Flagged joints keep their exercises on the supported versions until your logs show you're ready.")
                 }
-                4 -> {
+                5 -> {
                     Title("Pick your daily habits")
                     Body("Pre-picked for \"${profile.goal.label}\". Fewer is better to start: you can add more later.")
                     Onboarding.SUGGESTIONS.forEach { s -> HabitPick(s, s in picks) { picks = if (s in picks) picks - s else picks + s } }

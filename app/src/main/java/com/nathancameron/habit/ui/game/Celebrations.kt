@@ -134,6 +134,12 @@ private data class Particle(val x: Float, val speed: Float, val size: Float, val
 
 @Composable
 fun Confetti(modifier: Modifier = Modifier) {
+    // "Remove animations" in Android's accessibility settings sets the animator scale to 0: no confetti then.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val reduceMotion = remember {
+        android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+    if (reduceMotion) return
     val particles = remember {
         val colors = listOf(Violet, Coral, Mint, Sun, Color(0xFF4DA3FF))
         List(90) {
