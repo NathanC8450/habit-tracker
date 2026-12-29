@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -289,6 +290,7 @@ fun SessionScreen(
 private val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM")
 
 /** Today / Yesterday / Earlier… so paper notes can be backfilled up to 14 days. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun DateCard(vm: SessionViewModel) {
     val context = LocalContext.current
@@ -297,7 +299,7 @@ private fun DateCard(vm: SessionViewModel) {
     Block(Blocks.neutral, padding = 12.dp) {
         Column {
             Text("Logging for", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(selected = vm.date == vm.today, onClick = { vm.chooseDate(vm.today) }, label = { Text("Today") })
                 FilterChip(selected = vm.date == yesterday, onClick = { vm.chooseDate(yesterday) }, label = { Text("Yesterday") })
                 FilterChip(
@@ -393,6 +395,7 @@ private fun WarmUpCard(template: SessionTemplate) {
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun ExerciseCard(
     entry: EntryState,
@@ -538,7 +541,7 @@ private fun ExerciseCard(
                     TextButton(onClick = { entry.removeSet(i) }) { Text("Remove this ${type.label.lowercase()}") }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (entry.types.none { it == com.nathancameron.habit.domain.workout.SetType.WARM_UP }) {
                     TextButton(onClick = entry::addWarmUp) { Text("Add warm-up set") }
                 }
@@ -580,20 +583,27 @@ fun SetStepper(
     /** Overrides the "value unit" readout (e.g. "8.5 kg"). */
     display: String? = null,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.width(72.dp).clearAndSetSemantics {})
-        FilledTonalButton(onClick = { onChange(-1) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(48.dp).semantics { contentDescription = "Less, $label" }) {
-            Text("−", style = MaterialTheme.typography.titleLarge, modifier = Modifier.clearAndSetSemantics {})
+    // With large text the readout and the weight button move to their own line rather than wrap.
+    val large = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+    val readout = display ?: "$value $unit".trim()
+    Column {
+        if (large) Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.clearAndSetSemantics {})
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!large) Text(label, Modifier.width(72.dp).clearAndSetSemantics {})
+            FilledTonalButton(onClick = { onChange(-1) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(48.dp).semantics { contentDescription = "Less, $label" }) {
+                Text("−", style = MaterialTheme.typography.titleLarge, modifier = Modifier.clearAndSetSemantics {})
+            }
+            Text(
+                readout,
+                Modifier.widthIn(min = 76.dp).padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = "$label: $readout" },
+                style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, maxLines = 1,
+            )
+            FilledTonalButton(onClick = { onChange(1) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(48.dp).semantics { contentDescription = "More, $label" }) {
+                Text("+", style = MaterialTheme.typography.titleLarge, modifier = Modifier.clearAndSetSemantics {})
+            }
+            if (!large) trailing()
         }
-        Text(
-            display ?: "$value $unit".trim(),
-            Modifier.width(76.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = "$label: " + (display ?: "$value $unit".trim()) },
-            style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
-        )
-        FilledTonalButton(onClick = { onChange(1) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(48.dp).semantics { contentDescription = "More, $label" }) {
-            Text("+", style = MaterialTheme.typography.titleLarge, modifier = Modifier.clearAndSetSemantics {})
-        }
-        trailing()
+        if (large) trailing()
     }
 }
 
