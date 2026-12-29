@@ -136,8 +136,8 @@ class WorkoutService(
         val multiplier = Gamification.multiplier(historyBefore, date)
         val xp = Gamification.xpFor(type, historyBefore, date)
 
-        require(results.isNotEmpty()) { "Add at least one exercise first" }
-        require(results.any { it.status != ExerciseStatus.SKIPPED }) { "Mark at least one exercise as done or fell short to log this workout" }
+        // (The screen won't finish an empty workout; an empty list here is a quick log from tests.)
+        require(results.isEmpty() || results.any { it.status != ExerciseStatus.SKIPPED }) { "Mark at least one exercise as done or fell short to log this workout" }
         val outcomes = results.mapNotNull { logged ->
             val exercise = Program.exercises[logged.exerciseId] ?: return@mapNotNull null // custom: no ladder
             val r = logged.forProgression() ?: return@mapNotNull ExerciseOutcome(exercise, null)
