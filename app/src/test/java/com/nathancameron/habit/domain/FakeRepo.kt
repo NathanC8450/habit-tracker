@@ -62,9 +62,9 @@ class FakeRepo : WorkoutRepository {
         results.forEachIndexed { i, r ->
             exercises += LoggedExercise(
                 "$id-e$i", id, r.exerciseId, r.level, r.setValues, r.effort, r.jointPain, r.formScore,
-                status = r.status, skipReason = r.skipReason, weightKg = r.weightKg,
+                status = r.status, skipReason = r.skipReason, weightKg = r.topWeightKg,
                 customName = r.customName, customGroup = r.customGroup, customMeasure = r.customMeasure,
-                setWeights = r.setWeights, weightKg = r.topWeightKg,
+                setWeights = r.setWeights,
             )
         }
         return id
