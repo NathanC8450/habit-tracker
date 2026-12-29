@@ -69,6 +69,8 @@ data class ExerciseLogEntity(
     val customName: String? = null,
     val customGroup: String? = null,
     val customMeasure: String? = null,
+    /** v7: weight per set, comma-separated kg, empty for a bodyweight set ("8,8,10" or ",,"). */
+    val setWeights: String? = null,
 )
 
 /** Current working level per exercise. */

@@ -6,6 +6,8 @@ import com.nathancameron.habit.data.SessionDetail
 import com.nathancameron.habit.data.WorkoutRepository
 import com.nathancameron.habit.domain.WorkoutService
 import com.nathancameron.habit.domain.workout.Effort
+import com.nathancameron.habit.domain.workout.ExerciseResult
+import com.nathancameron.habit.data.LoggedSession
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -29,7 +31,12 @@ class HistoryViewModel(repo: WorkoutRepository, private val service: WorkoutServ
 
     fun delete(sessionId: String) = viewModelScope.launch { service.deleteSession(sessionId) }
 
-    fun saveEdit(logId: String, values: List<Int>, effort: Effort, jointPain: Boolean) = viewModelScope.launch {
-        service.editExercise(logId, values.map { it.coerceAtLeast(0) }, effort, jointPain)
+    fun saveEdit(logId: String, result: ExerciseResult) = viewModelScope.launch {
+        service.replaceExercise(logId, result.copy(setValues = result.setValues.map { it.coerceAtLeast(0) }))
     }
+
+    fun removeExercise(logId: String) = viewModelScope.launch { service.removeExercise(logId) }
+
+    fun addExercise(session: LoggedSession, exerciseId: String) =
+        viewModelScope.launch { service.addExerciseToSession(session.id, session.kind, exerciseId) }
 }

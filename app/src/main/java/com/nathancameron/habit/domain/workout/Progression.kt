@@ -25,7 +25,12 @@ data class ExerciseResult(
     val customName: String? = null,
     val customGroup: MuscleGroup? = null,
     val customMeasure: Measure? = null,
+    /** v7: weight per set, per dumbbell, in kg (null = bodyweight for that set). */
+    val setWeights: List<Double?> = emptyList(),
 ) {
+    /** The heaviest weight used, for history and PRs. */
+    val topWeightKg: Double? get() = setWeights.filterNotNull().maxOrNull() ?: weightKg
+
     val isCustom: Boolean get() = exerciseId.startsWith(CustomExercises.PREFIX)
 
     /**

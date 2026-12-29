@@ -88,7 +88,14 @@ fun ExerciseLibraryScreen(
 
     Scaffold { padding ->
         if (selected != null) {
-            ExerciseDetail(selected, Modifier.padding(padding), onPractise = { practising = selected.exercise.id }, onLog = { onLog(selected.exercise.id) }) {
+            val progress by androidx.compose.runtime.produceState(emptyList<com.nathancameron.habit.domain.workout.ProgressPoint>(), selected.exercise.id) {
+                repo.observeSessionDetails().collect { details ->
+                    value = com.nathancameron.habit.domain.workout.ExerciseProgress.points(
+                        details.flatMap { d -> d.exercises.filter { it.exerciseId == selected.exercise.id }.map { d.session.date to it.toResult() } },
+                    )
+                }
+            }
+            ExerciseDetail(selected, Modifier.padding(padding), progress, onPractise = { practising = selected.exercise.id }, onLog = { onLog(selected.exercise.id) }) {
                 if (initialExerciseId == null) selectedId = null else onBack()
             }
             return@Scaffold
@@ -162,7 +169,7 @@ private fun ExerciseRow(c: CatalogEntry, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun ExerciseDetail(c: CatalogEntry, modifier: Modifier, onPractise: () -> Unit, onLog: () -> Unit, onBack: () -> Unit) {
+private fun ExerciseDetail(c: CatalogEntry, modifier: Modifier, progress: List<com.nathancameron.habit.domain.workout.ProgressPoint>, onPractise: () -> Unit, onLog: () -> Unit, onBack: () -> Unit) {
     val e = c.exercise
     val unit = if (e.measure == Measure.SECONDS) "s" else " reps"
     val rest = Program.restSecondsFor(SessionKind.MAIN, e.id)
@@ -196,6 +203,7 @@ private fun ExerciseDetail(c: CatalogEntry, modifier: Modifier, onPractise: () -
                 }
             }
         }
+        item { ProgressChart(progress, e.measure) }
         item {
             androidx.compose.material3.Button(onClick = onLog, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Text("Log this exercise", fontWeight = FontWeight.Bold)

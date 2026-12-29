@@ -39,6 +39,8 @@ data class PlannedExercise(
     val weightKg: Double? = null,
     /** Custom exercises carry their own muscle group. */
     val customGroup: MuscleGroup? = null,
+    /** What you did last time (any level): shown beside each set. */
+    val last: LastTime? = null,
 ) {
     val isCustom: Boolean get() = customGroup != null
     val group: MuscleGroup get() = customGroup ?: ExerciseCatalog.groupOf(exercise.id)
@@ -46,7 +48,16 @@ data class PlannedExercise(
 data class PlannedSession(val template: SessionTemplate, val exercises: List<PlannedExercise>)
 
 data class ExerciseOutcome(val exercise: Exercise, val advice: Advice?)
-data class SessionOutcome(val xp: Int, val multiplier: Double, val outcomes: List<ExerciseOutcome>)
+data class SessionOutcome(
+    val xp: Int,
+    val multiplier: Double,
+    val outcomes: List<ExerciseOutcome>,
+    /** Personal records set in this session, in plain words. */
+    val records: List<String> = emptyList(),
+)
+
+/** Last time's sets for an exercise. */
+data class LastTime(val values: List<Int>, val weights: List<Double?>, val level: Int)
 
 data class Tonight(val plan: TodayPlan, val template: SessionTemplate?)
 
@@ -98,7 +109,10 @@ class WorkoutService(
             val level = (levels[id] ?: 1).coerceIn(1, exercise.maxLevel)
             val sets = Program.setsFor(template, exercise)
             val last = repo.lastValuesAtLevel(id, level)
-            PlannedExercise(exercise, level, sets, ProgressionEngine.targetsFor(exercise, level, sets, last), startWeight(id, exercise.level(level)))
+            PlannedExercise(
+                exercise, level, sets, ProgressionEngine.targetsFor(exercise, level, sets, last), startWeight(id, exercise.level(level)),
+                last = lastTime(id),
+            )
         }
         return PlannedSession(template, planned)
     }
@@ -111,6 +125,7 @@ class WorkoutService(
         return PlannedExercise(
             exercise, level, sets, ProgressionEngine.targetsFor(exercise, level, sets, repo.lastValuesAtLevel(exerciseId, level)),
             startWeight(exerciseId, exercise.level(level)),
+            last = lastTime(exerciseId),
         )
     }
 
@@ -151,9 +166,61 @@ class WorkoutService(
             ExerciseOutcome(exercise, advice)
         }
 
+        val records = records(results) // before saving, so this session isn't its own baseline
         repo.saveSession(template.id, template.kind, date, xp, multiplier, results)
         recomputeLevels()
-        return SessionOutcome(xp, multiplier, outcomes)
+        return SessionOutcome(xp, multiplier, outcomes, records)
+    }
+
+    private suspend fun lastTime(exerciseId: String): LastTime? =
+        repo.lastLog(exerciseId)?.let { LastTime(it.setValues, it.setWeights, it.level) }
+
+    /**
+     * Personal records in [results] against everything logged before: more reps (or seconds) in one
+     * set at the same level, or a heavier weight than ever for that exercise.
+     */
+    suspend fun records(results: List<ExerciseResult>): List<String> {
+        val history = repo.sessionDetails().flatMap { it.exercises }.filter { it.status != ExerciseStatus.SKIPPED }
+        return results.filter { it.status != ExerciseStatus.SKIPPED && it.setValues.isNotEmpty() }.mapNotNull { r ->
+            val past = history.filter { it.exerciseId == r.exerciseId }
+            if (past.isEmpty()) return@mapNotNull null // a first time isn't a record
+            val name = r.customName ?: Program.exercises[r.exerciseId]?.name ?: return@mapNotNull null
+            val unit = if ((r.customMeasure ?: Program.exercises[r.exerciseId]?.measure) == Measure.SECONDS) " s" else " reps"
+            val bestAtLevel = past.filter { it.level == r.level }.flatMap { it.setValues }.maxOrNull()
+            val heaviest = past.mapNotNull { it.toResult().topWeightKg }.maxOrNull()
+            val top = r.topWeightKg
+            when {
+                top != null && heaviest != null && top > heaviest -> "$name: heaviest yet, ${fmtKg(top)} kg"
+                bestAtLevel != null && r.setValues.max() > bestAtLevel -> "$name: best set yet at this level, ${r.setValues.max()}$unit"
+                else -> null
+            }
+        }
+    }
+
+    private fun fmtKg(kg: Double) = if (kg % 1.0 == 0.0) kg.toInt().toString() else "%.1f".format(kg)
+
+    /** History: rewrite one logged exercise (sets, weights, effort, pain, status). */
+    suspend fun replaceExercise(logId: String, result: ExerciseResult) {
+        require(result.setValues.all { it >= 0 }) { "Reps/seconds can't be negative" }
+        repo.replaceExerciseLog(logId, result)
+        recomputeLevels()
+    }
+
+    /** History: remove one exercise from a logged session. */
+    suspend fun removeExercise(logId: String) {
+        repo.deleteExerciseLog(logId)
+        recomputeLevels()
+    }
+
+    /** History: add an exercise to a logged session, pre-filled with its planned sets. */
+    suspend fun addExerciseToSession(sessionId: String, kind: SessionKind, exerciseId: String) {
+        val template = Program.allTemplates.values.firstOrNull { it.kind == kind } ?: Program.extra
+        val p = planExercise(template, exerciseId)
+        repo.addExerciseLog(
+            sessionId, kind,
+            ExerciseResult(exerciseId, p.level, p.targets, Effort.GOOD, jointPain = false, setWeights = List(p.sets) { p.weightKg }, weightKg = p.weightKg),
+        )
+        recomputeLevels()
     }
 
     private suspend fun startWeight(exerciseId: String, level: Level): Double? =

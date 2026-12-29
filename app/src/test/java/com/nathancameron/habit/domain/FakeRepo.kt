@@ -64,6 +64,7 @@ class FakeRepo : WorkoutRepository {
                 "$id-e$i", id, r.exerciseId, r.level, r.setValues, r.effort, r.jointPain, r.formScore,
                 status = r.status, skipReason = r.skipReason, weightKg = r.weightKg,
                 customName = r.customName, customGroup = r.customGroup, customMeasure = r.customMeasure,
+                setWeights = r.setWeights, weightKg = r.topWeightKg,
             )
         }
         return id
@@ -72,6 +73,33 @@ class FakeRepo : WorkoutRepository {
     override suspend fun updateExerciseLog(logId: String, setValues: List<Int>, effort: Effort, jointPain: Boolean) {
         val i = exercises.indexOfFirst { it.id == logId }
         exercises[i] = exercises[i].copy(setValues = setValues, effort = effort, jointPain = jointPain)
+    }
+
+    override suspend fun lastLog(exerciseId: String): LoggedExercise? =
+        live().sortedWith(compareBy({ it.date }, { it.createdAt }))
+            .flatMap { s -> exercises.filter { it.sessionId == s.id } }
+            .lastOrNull { it.exerciseId == exerciseId && it.status != com.nathancameron.habit.domain.workout.ExerciseStatus.SKIPPED }
+
+    override suspend fun replaceExerciseLog(logId: String, result: ExerciseResult) {
+        val i = exercises.indexOfFirst { it.id == logId }
+        val old = exercises[i]
+        exercises[i] = LoggedExercise(
+            old.id, old.sessionId, result.exerciseId, result.level, result.setValues, result.effort, result.jointPain, result.formScore,
+            status = result.status, skipReason = result.skipReason, weightKg = result.topWeightKg,
+            customName = result.customName, customGroup = result.customGroup, customMeasure = result.customMeasure,
+            setWeights = result.setWeights,
+        )
+    }
+
+    override suspend fun deleteExerciseLog(logId: String) {
+        exercises.removeAll { it.id == logId }
+    }
+
+    override suspend fun addExerciseLog(sessionId: String, kind: SessionKind, result: ExerciseResult) {
+        exercises += LoggedExercise(
+            "$sessionId-e${exercises.size}", sessionId, result.exerciseId, result.level, result.setValues, result.effort, result.jointPain,
+            status = result.status, weightKg = result.topWeightKg, setWeights = result.setWeights,
+        )
     }
 
     override suspend fun deleteSession(sessionId: String) {

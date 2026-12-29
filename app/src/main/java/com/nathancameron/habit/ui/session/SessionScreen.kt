@@ -17,8 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import android.app.DatePickerDialog
-import android.media.AudioManager
-import android.media.ToneGenerator
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -100,6 +99,8 @@ fun SessionScreen(
     // Form check opens over the workout; the workout's state lives in the ViewModel and is untouched.
     var formFor by remember { mutableStateOf<EntryState?>(null) }
     var addingExercise by remember { mutableStateOf(false) }
+    var replacing by remember { mutableStateOf<EntryState?>(null) }
+    val context = LocalContext.current
     var addingCustom by remember { mutableStateOf(false) }
     var confirmingUnmarked by remember { mutableStateOf(false) }
     formFor?.let { entry ->
@@ -121,21 +122,28 @@ fun SessionScreen(
         }
     }
 
-    // One short beep when a rest finishes (no permission needed, unlike vibration).
+    // Rest over: sound and vibration come from the rest timer (each switchable in Settings);
+    // on screen, a calm block for a few seconds plus a spoken announcement. No flashing.
+    var restOver by remember { mutableStateOf(false) }
+    val view = androidx.compose.ui.platform.LocalView.current
     LaunchedEffect(vm.restFinishedCount) {
         if (vm.restFinishedCount > 0) {
-            // ToneGenerator can throw on some devices when audio resources are busy; a missed beep is fine.
-            val tone = runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80) }.getOrNull()
-            if (tone != null) {
-                tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 400)
-                delay(500)
-                tone.release()
+            @Suppress("DEPRECATION") view.announceForAccessibility("Rest over. Time for your next set.")
+            if (com.nathancameron.habit.rest.RestPrefs.popup(context)) {
+                restOver = true
+                delay(3_000)
+                restOver = false
             }
         }
     }
 
     Scaffold(
-        bottomBar = { if (vm.restRemaining > 0) RestBar(vm) },
+        bottomBar = {
+            when {
+                vm.restRemaining > 0 -> RestBar(vm)
+                restOver -> RestOverBar()
+            }
+        },
     ) { padding ->
         if (session == null) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -175,7 +183,7 @@ fun SessionScreen(
                     )
                 }
             }
-            items(vm.entries, key = { it.key }) { entry ->
+            itemsIndexed(vm.entries, key = { _, e -> e.key }) { index, entry ->
                 val rest = Program.restSecondsFor(session.template.kind, entry.planned.exercise.id)
                 ExerciseCard(
                     entry, rest,
@@ -185,7 +193,11 @@ fun SessionScreen(
                     recovery = vm.recoveryFor(entry.planned.group),
                     date = vm.date,
                     onRemove = if (entry.added) ({ vm.remove(entry) }) else null,
-                ) { vm.startRest(rest) }
+                    canMoveUp = index > 0,
+                    canMoveDown = index < vm.entries.lastIndex,
+                    onMove = { vm.move(entry, it) },
+                    onReplace = { replacing = entry },
+                ) { vm.startRest(context, rest) }
             }
             item {
                 OutlinedButton(onClick = { addingExercise = true }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
@@ -214,6 +226,16 @@ fun SessionScreen(
         }
     }
 
+    replacing?.let { target ->
+        AddExerciseSheet(
+            recovery = vm::recoveryFor,
+            date = vm.date,
+            onPick = { id -> vm.replace(target, id); replacing = null },
+            onCustom = null,
+            onDismiss = { replacing = null },
+            replacing = target.planned.exercise.name,
+        )
+    }
     if (addingExercise) {
         AddExerciseSheet(
             recovery = vm::recoveryFor,
@@ -296,6 +318,16 @@ private fun RestBar(vm: SessionViewModel) {
 }
 
 @Composable
+private fun RestOverBar() {
+    Block(Blocks.mint, Modifier.navigationBarsPadding().padding(12.dp)) {
+        Column(Modifier.fillMaxWidth()) {
+            Text("Rest over", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("Time for your next set.", style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
 private fun WarmUpCard(template: SessionTemplate) {
     val moves = remember(template.id) { WarmUps.forTemplate(template) }
     val done = remember(template.id) { androidx.compose.runtime.mutableStateListOf<String>() }
@@ -333,6 +365,10 @@ private fun ExerciseCard(
     recovery: com.nathancameron.habit.domain.workout.RecoveryNote? = null,
     date: java.time.LocalDate = java.time.LocalDate.now(),
     onRemove: (() -> Unit)? = null,
+    canMoveUp: Boolean = false,
+    canMoveDown: Boolean = false,
+    onMove: (Int) -> Unit = {},
+    onReplace: (() -> Unit)? = null,
     onRest: () -> Unit,
 ) {
     var choosingSwap by remember { mutableStateOf(false) }
@@ -378,9 +414,10 @@ private fun ExerciseCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(p.exercise.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (entry.added) Text("Added", style = MaterialTheme.typography.labelMedium, color = mutedText)
-                onRemove?.let { TextButton(onClick = it) { Text("Remove") } }
+                ExerciseMenu(p.exercise.name, canMoveUp, canMoveDown, onMove, onReplace, onRemove)
             }
             RecoveryLine(recovery, date)
+            LastTimeLine(entry)
             guide?.let { Text(it.type, style = MaterialTheme.typography.labelMedium, color = mutedText) }
             if (!p.isCustom) {
                 Text("Level ${p.level} of ${p.exercise.maxLevel}: ${level.name}", style = MaterialTheme.typography.labelLarge, color = Accent.violet)
@@ -415,11 +452,12 @@ private fun ExerciseCard(
                     value = value,
                     unit = unit,
                     onChange = { entry.values[i] = (value + it * step).coerceAtLeast(0) },
-                    trailing = { TextButton(onClick = onRest) { Text("Start rest") } },
+                    trailing = { SetWeightButton(entry, i) },
                 )
             }
-
-            WeightRow(entry)
+            androidx.compose.material3.OutlinedButton(onClick = onRest, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                Text("Start ${formatRest(restSeconds)} rest")
+            }
 
             Spacer(Modifier.height(8.dp))
             EffortAndPain(
@@ -488,6 +526,17 @@ private fun OutcomeDialog(outcome: SessionOutcome, onClose: () -> Unit) {
                 when {
                     outcome.multiplier >= 2.0 -> Text("Welcome back! Comeback bonus: double XP for this session.", color = Accent.coral, fontWeight = FontWeight.Bold)
                     outcome.multiplier > 1.0 -> Text("Streak bonus ×${"%.2f".format(outcome.multiplier)}", color = Accent.coral)
+                }
+                if (outcome.records.isNotEmpty()) {
+                    Block(Blocks.sun, padding = 12.dp) {
+                        Column {
+                            Text(
+                                if (outcome.records.size == 1) "New personal record" else "${outcome.records.size} new personal records",
+                                fontWeight = FontWeight.Bold,
+                            )
+                            outcome.records.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        }
+                    }
                 }
                 outcome.outcomes.forEach { o ->
                     val advice = o.advice ?: return@forEach

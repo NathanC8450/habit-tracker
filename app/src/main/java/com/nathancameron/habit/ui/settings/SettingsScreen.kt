@@ -1,5 +1,8 @@
 package com.nathancameron.habit.ui.settings
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import com.nathancameron.habit.ui.theme.TimeField
 import com.nathancameron.habit.data.BackupManager
@@ -105,6 +108,7 @@ fun SettingsScreen(
                     }
                 }
             }
+            item { RestTimerCard() }
             health?.let { h -> item { com.nathancameron.habit.ui.health.HealthConnectCard(h) } }
             item { BackupCard(backup) }
         }
@@ -174,3 +178,34 @@ private fun BackupCard(backup: BackupManager) {
     }
 }
 
+
+/** End-of-rest signals: each one can be switched off. */
+@Composable
+private fun RestTimerCard() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = com.nathancameron.habit.rest.RestPrefs
+    com.nathancameron.habit.ui.theme.Block(com.nathancameron.habit.ui.theme.Blocks.neutral, padding = 0.dp) {
+        Column(Modifier.padding(16.dp)) {
+            Text("When a rest ends", fontWeight = FontWeight.Bold)
+            Text(
+                "The rest timer keeps going with the screen off. Choose how it tells you it's done.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            RestToggle("Sound", prefs.sound(context)) { prefs.setSound(context, it) }
+            RestToggle("Vibration", prefs.vibrate(context)) { prefs.setVibrate(context, it) }
+            RestToggle("On-screen notice", prefs.popup(context)) { prefs.setPopup(context, it) }
+        }
+    }
+}
+
+@Composable
+private fun RestToggle(label: String, initial: Boolean, onChange: (Boolean) -> Unit) {
+    var on by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(initial) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Switch) { on = it; onChange(it) },
+    ) {
+        Text(label, modifier = Modifier.weight(1f))
+        androidx.compose.material3.Switch(checked = on, onCheckedChange = null)
+    }
+}

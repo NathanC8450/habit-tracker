@@ -1,6 +1,16 @@
 package com.nathancameron.habit.ui.history
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.nathancameron.habit.domain.workout.ExerciseResult
+import com.nathancameron.habit.domain.workout.ExerciseStatus
+import com.nathancameron.habit.domain.workout.SkipReason
+import com.nathancameron.habit.ui.session.WeightDialog
+import com.nathancameron.habit.ui.session.formatKg
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,6 +77,7 @@ fun HistoryScreen(
     val walkDates by vm.walkDates.collectAsStateWithLifecycle()
 
     var editing by remember { mutableStateOf<LoggedExercise?>(null) }
+    var addingTo by remember { mutableStateOf<SessionDetail?>(null) }
     var deleting by remember { mutableStateOf<SessionDetail?>(null) }
     var choosingTemplate by remember { mutableStateOf(false) }
 
@@ -97,7 +108,7 @@ fun HistoryScreen(
                 item { Text("Nothing logged yet. Your first session will show up here.") }
             }
             items(list, key = { it.session.id }) { detail ->
-                SessionCard(detail, onEdit = { editing = it }, onDelete = { deleting = detail })
+                SessionCard(detail, onEdit = { editing = it }, onDelete = { deleting = detail }, onAdd = { addingTo = detail })
             }
         }
     }
@@ -106,10 +117,24 @@ fun HistoryScreen(
         EditExerciseDialog(
             log = log,
             onDismiss = { editing = null },
-            onSave = { values, effort, pain ->
-                vm.saveEdit(log.id, values, effort, pain)
+            onSave = { result ->
+                vm.saveEdit(log.id, result)
                 editing = null
             },
+            onRemove = {
+                vm.removeExercise(log.id)
+                editing = null
+            },
+        )
+    }
+
+    addingTo?.let { detail ->
+        com.nathancameron.habit.ui.session.AddExerciseSheet(
+            recovery = { null },
+            date = detail.session.date,
+            onPick = { id -> vm.addExercise(detail.session, id); addingTo = null },
+            onCustom = null,
+            onDismiss = { addingTo = null },
         )
     }
 
@@ -179,7 +204,7 @@ private fun WalkStrip(
 }
 
 @Composable
-private fun SessionCard(detail: SessionDetail, onEdit: (LoggedExercise) -> Unit, onDelete: () -> Unit) {
+private fun SessionCard(detail: SessionDetail, onEdit: (LoggedExercise) -> Unit, onDelete: () -> Unit, onAdd: () -> Unit) {
     val s = detail.session
     val name = Program.allTemplates[s.templateId]?.name ?: s.templateId
     com.nathancameron.habit.ui.theme.Block(com.nathancameron.habit.ui.theme.Blocks.neutral, padding = 0.dp) {
@@ -199,7 +224,7 @@ private fun SessionCard(detail: SessionDetail, onEdit: (LoggedExercise) -> Unit,
                     "${e.displayName}: couldn't do it (${e.skipReason?.label?.lowercase() ?: "no reason"})"
                 } else {
                     "${e.displayName}$level: ${e.setValues.joinToString("/") { "$it$unit" }}" +
-                        (e.weightKg?.let { " at ${com.nathancameron.habit.ui.session.formatKg(it)} kg" } ?: "") +
+                        com.nathancameron.habit.ui.session.weightText(e.setWeights.ifEmpty { listOf(e.weightKg) }) +
                         ", ${e.effort.name.lowercase()}" +
                         (if (e.status == com.nathancameron.habit.domain.workout.ExerciseStatus.MISSED) ", fell short" else "") +
                         if (e.jointPain) ", joint pain" else ""
@@ -210,43 +235,128 @@ private fun SessionCard(detail: SessionDetail, onEdit: (LoggedExercise) -> Unit,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { onEdit(e) }) { Text("Edit") }
+                    TextButton(
+                        onClick = { onEdit(e) },
+                        modifier = Modifier.semantics { contentDescription = "Edit ${e.displayName}" },
+                    ) { Text("Edit") }
                 }
             }
+            TextButton(onClick = onAdd) { Text("Add an exercise to this session") }
         }
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun EditExerciseDialog(
     log: LoggedExercise,
     onDismiss: () -> Unit,
-    onSave: (List<Int>, Effort, Boolean) -> Unit,
+    onSave: (ExerciseResult) -> Unit,
+    onRemove: () -> Unit,
 ) {
     val exercise = Program.exercises[log.exerciseId]
-    val seconds = exercise?.measure == Measure.SECONDS
+    val seconds = (log.customMeasure ?: exercise?.measure) == Measure.SECONDS
     val step = if (seconds) 5 else 1
     val values = remember(log.id) { mutableStateListOf<Int>().apply { addAll(log.setValues) } }
+    val weights = remember(log.id) {
+        mutableStateListOf<Double?>().apply {
+            addAll(log.setValues.indices.map { log.setWeights.getOrNull(it) ?: log.weightKg })
+        }
+    }
     var effort by remember(log.id) { mutableStateOf(log.effort) }
     var pain by remember(log.id) { mutableStateOf(log.jointPain) }
+    var status by remember(log.id) { mutableStateOf(log.status) }
+    var reason by remember(log.id) { mutableStateOf(log.skipReason) }
+    var weightFor by remember { mutableStateOf<Int?>(null) }
+    var confirmingRemove by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit ${exercise?.name ?: log.exerciseId}") },
+        title = { Text("Edit ${log.displayName}") },
         text = {
-            Column {
-                values.forEachIndexed { i, v ->
-                    SetStepper(
-                        label = "Set ${i + 1}",
-                        value = v,
-                        unit = if (seconds) "s" else "reps",
-                        onChange = { values[i] = (v + it * step).coerceAtLeast(0) },
-                    )
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("How it went", style = MaterialTheme.typography.labelLarge)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ExerciseStatus.values().forEach { st ->
+                        FilterChip(selected = status == st, onClick = { status = st }, label = { Text(st.label) })
+                    }
                 }
-                EffortAndPain(effort, { effort = it }, pain, { pain = it })
+                if (status == ExerciseStatus.SKIPPED) {
+                    Text("Why?", style = MaterialTheme.typography.labelLarge)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SkipReason.values().forEach { r ->
+                            FilterChip(selected = reason == r, onClick = { reason = r }, label = { Text(r.label) })
+                        }
+                    }
+                } else {
+                    values.forEachIndexed { i, v ->
+                        SetStepper(
+                            label = "Set ${i + 1}",
+                            value = v,
+                            unit = if (seconds) "s" else "reps",
+                            onChange = { values[i] = (v + it * step).coerceAtLeast(0) },
+                            trailing = {
+                                val kg = weights.getOrNull(i)
+                                TextButton(
+                                    onClick = { weightFor = i },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = if (kg == null) "Add weight for set ${i + 1}" else "Set ${i + 1} weight, ${formatKg(kg)} kilograms. Change"
+                                    },
+                                ) { Text(kg?.let { "${formatKg(it)} kg" } ?: "Add kg") }
+                            },
+                        )
+                    }
+                    Row {
+                        TextButton(onClick = { values.add(values.lastOrNull() ?: 0); weights.add(weights.lastOrNull()) }) { Text("Add a set") }
+                        if (values.size > 1) {
+                            TextButton(onClick = { values.removeAt(values.lastIndex); weights.removeAt(weights.lastIndex) }) { Text("Remove last set") }
+                        }
+                    }
+                    EffortAndPain(effort, { effort = it }, pain, { pain = it })
+                }
+                TextButton(onClick = { confirmingRemove = true }) {
+                    Text("Remove from this session", color = MaterialTheme.colorScheme.error)
+                }
             }
         },
-        confirmButton = { Button(onClick = { onSave(values.toList(), effort, pain) }) { Text("Save") } },
+        confirmButton = {
+            Button(onClick = {
+                val skipped = status == ExerciseStatus.SKIPPED
+                onSave(
+                    log.toResult().copy(
+                        setValues = if (skipped) emptyList() else values.toList(),
+                        setWeights = if (skipped) emptyList() else weights.toList(),
+                        weightKg = if (skipped) null else weights.filterNotNull().maxOrNull(),
+                        effort = effort,
+                        jointPain = if (skipped) reason == SkipReason.JOINT_PAIN else pain,
+                        status = status,
+                        skipReason = if (skipped) reason ?: SkipReason.OTHER else null,
+                    ),
+                )
+            }) { Text("Save") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+
+    weightFor?.let { i ->
+        WeightDialog(
+            title = "Set ${i + 1} weight",
+            initial = weights.getOrNull(i) ?: weights.filterNotNull().maxOrNull() ?: 8.0,
+            showApplyToRest = i < weights.lastIndex,
+            onSave = { kg, rest ->
+                for (j in i until weights.size) { weights[j] = kg; if (!rest) break }
+                weightFor = null
+            },
+            onDismiss = { weightFor = null },
+        )
+    }
+    if (confirmingRemove) {
+        AlertDialog(
+            onDismissRequest = { confirmingRemove = false },
+            title = { Text("Remove ${log.displayName}?") },
+            text = { Text("It comes out of this session and your levels are recalculated. The session's XP stays.") },
+            confirmButton = { Button(onClick = { confirmingRemove = false; onRemove() }) { Text("Remove") } },
+            dismissButton = { TextButton(onClick = { confirmingRemove = false }) { Text("Keep") } },
+        )
+    }
 }

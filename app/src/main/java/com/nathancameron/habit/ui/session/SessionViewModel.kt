@@ -38,7 +38,23 @@ class EntryState(val planned: PlannedExercise, val added: Boolean = false) {
     var jointPain by mutableStateOf(false)
     var status by mutableStateOf<ExerciseStatus?>(null)
     var skipReason by mutableStateOf<SkipReason?>(null)
-    var weightKg by mutableStateOf(planned.weightKg)
+    /** Weight per set, per dumbbell. Starts from last time's sets when the set count matches. */
+    val weights: SnapshotStateList<Double?> = mutableStateListOf<Double?>().apply {
+        val last = planned.last?.weights
+        if (last != null && last.size == planned.sets && last.any { it != null }) addAll(last)
+        else addAll(List(planned.sets) { planned.weightKg })
+    }
+
+    /** The heaviest set's weight (what history and records show). */
+    val weightKg: Double? get() = weights.filterNotNull().maxOrNull()
+
+    /** Sets [index] to [kg], and with [rest] every later set too. */
+    fun setWeight(index: Int, kg: Double?, rest: Boolean) {
+        for (i in index until weights.size) {
+            weights[i] = kg
+            if (!rest) break
+        }
+    }
     /** Camera form scores by set index (only sets you checked). */
     val formScores = androidx.compose.runtime.mutableStateMapOf<Int, Int>()
 
@@ -71,6 +87,7 @@ class EntryState(val planned: PlannedExercise, val added: Boolean = false) {
             status = s,
             skipReason = if (skipped) (skipReason ?: SkipReason.OTHER) else null,
             weightKg = if (skipped) null else weightKg,
+            setWeights = if (skipped) emptyList() else weights.toList(),
             customName = if (planned.isCustom) planned.exercise.name else null,
             customGroup = planned.customGroup,
             customMeasure = if (planned.isCustom) planned.exercise.measure else null,
@@ -121,35 +138,70 @@ class SessionViewModel(
     }
 
     // ---- rest timer ----
-    var restRemaining by mutableIntStateOf(0)
+    // The countdown lives in RestTimer (shared with a foreground service), so it survives the
+    // screen turning off. This just mirrors it for the screen, once a second.
+    var restRemaining by mutableIntStateOf(com.nathancameron.habit.rest.RestTimer.secondsLeft())
         private set
-    /** Bumped each time a rest finishes, so the screen can beep once per rest. */
+    /** Bumped each time a rest runs out, so the screen can show "Rest over" once per rest. */
     var restFinishedCount by mutableIntStateOf(0)
         private set
-    private var restJob: Job? = null
 
-    fun startRest(seconds: Int) {
-        restJob?.cancel()
+    private var appContext: android.content.Context? = null
+
+    fun startRest(context: android.content.Context, seconds: Int) {
+        appContext = context.applicationContext
+        com.nathancameron.habit.rest.RestTimer.start(context.applicationContext, seconds)
         restRemaining = seconds
-        restJob = viewModelScope.launch {
-            while (restRemaining > 0) {
-                delay(1_000)
-                restRemaining--
+        tick()
+    }
+
+    private var tickJob: Job? = null
+
+    /** Mirrors the shared timer while a rest runs; stops when it ends or is skipped. */
+    private fun tick() {
+        tickJob?.cancel()
+        tickJob = viewModelScope.launch {
+            while (com.nathancameron.habit.rest.RestTimer.endsAt.value != null) {
+                restRemaining = com.nathancameron.habit.rest.RestTimer.secondsLeft()
+                appContext?.let { com.nathancameron.habit.rest.RestTimer.checkDone(it) }
+                delay(250)
             }
-            restFinishedCount++
+            restRemaining = 0
         }
     }
 
     fun addRest(seconds: Int) {
-        if (restRemaining > 0) restRemaining += seconds
+        com.nathancameron.habit.rest.RestTimer.add(seconds)
+        restRemaining = com.nathancameron.habit.rest.RestTimer.secondsLeft()
     }
 
     fun skipRest() {
-        restJob?.cancel()
+        com.nathancameron.habit.rest.RestTimer.skip()
         restRemaining = 0
     }
 
+    /** Moves an exercise up (-1) or down (+1) the list. */
+    fun move(entry: EntryState, delta: Int) {
+        val i = entries.indexOf(entry)
+        val j = i + delta
+        if (i < 0 || j !in entries.indices) return
+        entries = entries.toMutableList().apply { add(j, removeAt(i)) }
+    }
+
+    /** Replaces any exercise (planned or added) with another program exercise. */
+    fun replace(entry: EntryState, exerciseId: String) {
+        val s = session ?: return
+        viewModelScope.launch {
+            val planned = service.planExercise(s.template, exerciseId)
+            entries = entries.map { if (it === entry) EntryState(planned, added = true) else it }
+        }
+    }
+
     init {
+        if (com.nathancameron.habit.rest.RestTimer.endsAt.value != null) tick()
+        viewModelScope.launch {
+            com.nathancameron.habit.rest.RestTimer.finished.collect { restFinishedCount++ }
+        }
         viewModelScope.launch {
             val planned = service.planSession(templateId)
             session = planned

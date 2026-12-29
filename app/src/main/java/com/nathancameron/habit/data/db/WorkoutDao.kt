@@ -52,6 +52,21 @@ interface WorkoutDao {
     )
     suspend fun lastWeightKg(exerciseId: String): Double?
 
+    /** The last time an exercise was actually done (any level), for "last time" beside each set. */
+    @Query(
+        """
+        SELECT e.* FROM exercise_log e
+        JOIN session_log s ON s.id = e.sessionId
+        WHERE e.exerciseId = :exerciseId AND e.status != 'SKIPPED' AND e.deletedAt IS NULL AND s.deletedAt IS NULL
+        ORDER BY s.dateEpochDay DESC, s.createdAt DESC
+        LIMIT 1
+        """
+    )
+    suspend fun lastLog(exerciseId: String): ExerciseLogEntity?
+
+    @Query("UPDATE exercise_log SET deletedAt = :at, updatedAt = :at WHERE id = :id")
+    suspend fun softDeleteExerciseLog(id: String, at: Long)
+
     @Query(
         """
         SELECT e.* FROM exercise_log e

@@ -13,6 +13,7 @@ import com.nathancameron.habit.data.db.MIGRATION_2_3
 import com.nathancameron.habit.data.db.MIGRATION_3_4
 import com.nathancameron.habit.data.db.MIGRATION_4_5
 import com.nathancameron.habit.data.db.MIGRATION_5_6
+import com.nathancameron.habit.data.db.MIGRATION_6_7
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -103,14 +104,16 @@ class MigrationSchemaTest {
         db.execSQL("INSERT INTO exercise_log (id, sessionId, exerciseId, level, setValues, effort, jointPain, countsForProgression, updatedAt) VALUES ('e', 's', 'push_up', 2, '8,8,8', 'GOOD', 0, 1, 0)")
         MIGRATION_4_5.migrate(db)
         MIGRATION_5_6.migrate(db)
+        MIGRATION_6_7.migrate(db)
         assertEquals(TableInfo.read(roomDb(), "exercise_log"), TableInfo.read(db, "exercise_log"))
-        db.query("SELECT formScore, setValues, status, weightKg, customName FROM exercise_log WHERE id = 'e'").use { c ->
+        db.query("SELECT formScore, setValues, status, weightKg, customName, setWeights FROM exercise_log WHERE id = 'e'").use { c ->
             c.moveToFirst()
             assertEquals(true, c.isNull(0))
             assertEquals("8,8,8", c.getString(1))
             assertEquals("DONE", c.getString(2)) // old logs count as done
             assertEquals(true, c.isNull(3))
             assertEquals(true, c.isNull(4))
+            assertEquals(true, c.isNull(5)) // no per-set weights on old logs
         }
     }
 }

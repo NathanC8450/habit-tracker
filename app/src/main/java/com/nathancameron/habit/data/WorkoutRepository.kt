@@ -39,11 +39,13 @@ data class LoggedExercise(
     val customName: String? = null,
     val customGroup: MuscleGroup? = null,
     val customMeasure: Measure? = null,
+    val setWeights: List<Double?> = emptyList(),
 ) {
     fun toResult() = ExerciseResult(
         exerciseId, level, setValues, effort, jointPain, formScore,
         status = status, skipReason = skipReason, weightKg = weightKg,
         customName = customName, customGroup = customGroup, customMeasure = customMeasure,
+        setWeights = setWeights,
     )
 
     /** What to call it on screen. */
@@ -74,6 +76,15 @@ interface WorkoutRepository {
     suspend fun lastValuesAtLevel(exerciseId: String, level: Int): List<Int>?
     /** Last weight logged for an exercise, if it was ever weighed. */
     suspend fun lastWeightKg(exerciseId: String): Double? = null
+    /** The last time an exercise was done (not skipped), at any level. */
+    suspend fun lastLog(exerciseId: String): LoggedExercise? = null
+    /** Rewrite a logged exercise in full (history edits of weight and status too). */
+    suspend fun replaceExerciseLog(logId: String, result: ExerciseResult) =
+        updateExerciseLog(logId, result.setValues, result.effort, result.jointPain)
+    /** Soft-delete one exercise from a logged session. */
+    suspend fun deleteExerciseLog(logId: String) {}
+    /** Add an exercise to a session already logged. */
+    suspend fun addExerciseLog(sessionId: String, kind: SessionKind, result: ExerciseResult) {}
     suspend fun weekPlan(weekStart: LocalDate): Set<DayOfWeek>
 
     suspend fun saveSession(

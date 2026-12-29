@@ -1,6 +1,15 @@
 package com.nathancameron.habit.ui.session
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -102,8 +111,7 @@ fun LoggedSummary(entry: EntryState, onRemove: (() -> Unit)?) {
             Text(p.exercise.name, style = MaterialTheme.typography.titleSmall)
             val line = when (status) {
                 ExerciseStatus.SKIPPED -> "Couldn't do it: ${entry.skipReason?.label?.lowercase() ?: "no reason given"}"
-                else -> "${status.label}: " + entry.values.joinToString(", ") { "$it" } + unit +
-                    (entry.weightKg?.let { " at ${formatKg(it)} kg" } ?: "")
+                else -> "${status.label}: " + entry.values.joinToString(", ") { "$it" } + unit + weightText(entry.weights)
             }
             Text(
                 line, style = MaterialTheme.typography.bodySmall,
@@ -119,23 +127,121 @@ fun LoggedSummary(entry: EntryState, onRemove: (() -> Unit)?) {
     }
 }
 
-/** Weight per dumbbell, in half-kilo steps. Bodyweight exercises can add one if you held something. */
+/** "Last time: 10, 10, 9 reps at 8 kg" so you know what to beat. */
 @Composable
-fun WeightRow(entry: EntryState) {
-    val w = entry.weightKg
-    if (w == null) {
-        TextButton(onClick = { entry.weightKg = 8.0 }) { Text("Add weight used") }
-        return
+fun LastTimeLine(entry: EntryState) {
+    val last = entry.planned.last ?: return
+    if (last.values.isEmpty()) return
+    val unit = if (entry.planned.exercise.measure == Measure.SECONDS) " s" else " reps"
+    val kg = last.weights.filterNotNull().distinct()
+    val weight = when {
+        kg.isEmpty() -> ""
+        kg.size == 1 -> " at ${formatKg(kg.first())} kg"
+        else -> " at " + last.weights.joinToString(", ") { it?.let(::formatKg) ?: "0" } + " kg"
     }
-    SetStepper(
-        label = "Weight",
-        value = 0, // unused: the label below shows the real value
-        unit = "",
-        onChange = { d -> entry.weightKg = (w + d * 0.5).coerceIn(0.5, 200.0) },
-        display = "${formatKg(w)} kg",
-        trailing = { TextButton(onClick = { entry.weightKg = null }) { Text("None") } },
+    val levelNote = if (!entry.planned.isCustom && last.level != entry.planned.level) " (level ${last.level})" else ""
+    Text(
+        "Last time: " + last.values.joinToString(", ") + unit + weight + levelNote,
+        style = MaterialTheme.typography.bodySmall, color = Accent.violet,
     )
-    Text("Per dumbbell. Used a different weight from the plan? Log what you actually lifted.", style = MaterialTheme.typography.bodySmall, color = mutedText)
+}
+
+/** The weight button at the end of each set row: "8 kg", or "Add kg" for bodyweight sets. */
+@Composable
+fun SetWeightButton(entry: EntryState, index: Int) {
+    var editing by remember { mutableStateOf(false) }
+    val kg = entry.weights.getOrNull(index)
+    TextButton(
+        onClick = { editing = true },
+        modifier = Modifier.heightIn(min = 48.dp).semantics {
+            contentDescription = if (kg == null) "Add weight for set ${index + 1}" else "Set ${index + 1} weight, ${formatKg(kg)} kilograms. Change"
+        },
+    ) { Text(kg?.let { "${formatKg(it)} kg" } ?: "Add kg") }
+    if (editing) {
+        WeightDialog(
+            title = "Set ${index + 1} weight",
+            initial = kg ?: entry.weightKg ?: 8.0,
+            showApplyToRest = index < entry.weights.lastIndex,
+            onSave = { w, rest -> entry.setWeight(index, w, rest); editing = false },
+            onDismiss = { editing = false },
+        )
+    }
+}
+
+/** Half-kilo stepper for one set's weight, per dumbbell. */
+@Composable
+fun WeightDialog(
+    title: String,
+    initial: Double,
+    showApplyToRest: Boolean,
+    onSave: (kg: Double?, applyToRest: Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var w by remember { mutableStateOf(initial) }
+    var rest by remember { mutableStateOf(true) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SetStepper(
+                    label = "Weight", value = 0, unit = "",
+                    onChange = { d -> w = (w + d * 0.5).coerceIn(0.5, 200.0) },
+                    display = "${formatKg(w)} kg",
+                )
+                Text("Per dumbbell, or the total for one bar or kettlebell.", style = MaterialTheme.typography.bodySmall, color = mutedText)
+                if (showApplyToRest) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.heightIn(min = 48.dp).toggleable(rest, role = Role.Checkbox) { rest = it },
+                    ) {
+                        Checkbox(checked = rest, onCheckedChange = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Use for the remaining sets too")
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(w, rest && showApplyToRest) }) { Text("Save") } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { onSave(null, rest && showApplyToRest) }) { Text("No weight") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+    )
+}
+
+/** Move, replace or remove an exercise mid-workout. */
+@Composable
+fun ExerciseMenu(
+    name: String,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMove: (Int) -> Unit,
+    onReplace: (() -> Unit)?,
+    onRemove: (() -> Unit)?,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = "More options for $name" }) { Text("More") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (canMoveUp) DropdownMenuItem(text = { Text("Move up") }, onClick = { open = false; onMove(-1) })
+            if (canMoveDown) DropdownMenuItem(text = { Text("Move down") }, onClick = { open = false; onMove(1) })
+            onReplace?.let { DropdownMenuItem(text = { Text("Replace with another exercise") }, onClick = { open = false; it() }) }
+            onRemove?.let { DropdownMenuItem(text = { Text("Remove") }, onClick = { open = false; it() }) }
+        }
+    }
+}
+
+/** " at 8 kg", or " at 8, 8, 10 kg" when sets differ; empty with no weights. */
+fun weightText(weights: List<Double?>): String {
+    val kg = weights.filterNotNull().distinct()
+    return when {
+        kg.isEmpty() -> ""
+        kg.size == 1 && weights.all { it != null } -> " at ${formatKg(kg.first())} kg"
+        else -> " at " + weights.joinToString(", ") { it?.let(::formatKg) ?: "0" } + " kg"
+    }
 }
 
 fun formatKg(kg: Double): String = if (kg % 1.0 == 0.0) kg.toInt().toString() else "%.1f".format(kg)
@@ -154,16 +260,21 @@ fun AddExerciseSheet(
     recovery: (MuscleGroup) -> RecoveryNote?,
     date: LocalDate,
     onPick: (String) -> Unit,
-    onCustom: () -> Unit,
+    onCustom: (() -> Unit)?,
     onDismiss: () -> Unit,
+    /** Name of the exercise being replaced, or null when adding. */
+    replacing: String? = null,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         LazyColumn(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             item {
-                Text("Add an exercise", style = MaterialTheme.typography.titleLarge)
-                Text("Did something instead of, or as well as, the plan? Add it here.", style = MaterialTheme.typography.bodySmall, color = mutedText)
+                Text(replacing?.let { "Replace $it with" } ?: "Add an exercise", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    if (replacing != null) "Just for this workout. Your plan stays the same." else "Did something instead of, or as well as, the plan? Add it here.",
+                    style = MaterialTheme.typography.bodySmall, color = mutedText,
+                )
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = onCustom, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Something not on this list") }
+                onCustom?.let { Button(onClick = it, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Something not on this list") } }
             }
             MuscleGroup.values().forEach { group ->
                 item {
